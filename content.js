@@ -317,22 +317,32 @@ function isReply(tweetElement) {
   return false;
 }
 
-// --- REPUTATION SIGNALS ---
+// --- REPUTATION SIGNALS (Ethos, Wallchain, Kaito Yaps, Moni) ---
+// Ці розширення інжектять свої скори в DOM біля юзернейму або в data-атрибути
+
 function parseScoreValue(raw, maxValue) {
-  const n = Number(raw);
+  if (raw === null || raw === undefined) return null;
+  // Видаляємо всі нечислові символи крім крапки
+  const cleaned = String(raw).replace(/[^\d.]/g, '');
+  const n = parseFloat(cleaned);
   if (Number.isFinite(n) && n >= 0 && (!maxValue || n <= maxValue)) {
     return n;
   }
   return null;
 }
 
-function findScoreInAttributes(tweetElement, attrNames, maxValue) {
+// Шукає score в data-атрибутах елемента та його дітей
+function findScoreInAttributes(element, attrNames, maxValue) {
   for (const attr of attrNames) {
-    const direct = tweetElement.getAttribute(attr);
-    const parsedDirect = parseScoreValue(direct, maxValue);
-    if (parsedDirect !== null) return parsedDirect;
-
-    const el = tweetElement.querySelector(`[${attr}]`);
+    // Спочатку перевіряємо сам елемент
+    const direct = element.getAttribute(attr);
+    if (direct !== null) {
+      const parsed = parseScoreValue(direct, maxValue);
+      if (parsed !== null) return parsed;
+    }
+    
+    // Потім шукаємо в дочірніх елементах
+    const el = element.querySelector(`[${attr}]`);
     if (el) {
       const parsed = parseScoreValue(el.getAttribute(attr), maxValue);
       if (parsed !== null) return parsed;
@@ -341,39 +351,193 @@ function findScoreInAttributes(tweetElement, attrNames, maxValue) {
   return null;
 }
 
-function findScoreInText(tweetElement, keywords, maxValue) {
-  const nodes = Array.from(tweetElement.querySelectorAll('span, div, a')).slice(0, 80);
-  for (const node of nodes) {
-    const text = (node.innerText || '').trim();
-    if (!text || text.length > 120) continue;
-    for (const key of keywords) {
-      const regex = new RegExp(`${key}[^\n\r\d]{0,6}(\d{1,4}(?:\.\d+)?)`, 'i');
-      const match = text.match(regex);
-      if (match && match[1]) {
-        const parsed = parseScoreValue(match[1], maxValue);
-        if (parsed !== null) return parsed;
+// Шукає score в тексті елементів (розширення часто додають текстові бейджі)
+function findScoreInText(element, patterns, maxValue) {
+  // Шукаємо в user-name області та в інжектованих елементах розширень
+  const searchAreas = [
+    element.querySelector('[data-testid="User-Name"]'),
+    element.querySelector('[data-testid="UserName"]'),
+    ...Array.from(element.querySelectorAll('[class*="score"], [class*="Score"], [class*="badge"], [class*="Badge"]')),
+    ...Array.from(element.querySelectorAll('span, div')).slice(0, 100)
+  ].filter(Boolean);
+  
+  for (const area of searchAreas) {
+    const text = (area.innerText || area.textContent || '').trim();
+    if (!text || text.length > 200) continue;
+    
+    for (const pattern of patterns) {
+      // Різні формати: "Ethos: 1500", "1500 Ethos", "Yaps 234", тощо
+      const regexes = [
+        new RegExp(`${pattern}[:\\s]*([\\d,\\.]+)`, 'i'),
+        new RegExp(`([\\d,\\.]+)\\s*${pattern}`, 'i'),
+        new RegExp(`${pattern}[^\\d]{0,10}([\\d,\\.]+)`, 'i')
+      ];
+      
+      for (const regex of regexes) {
+        const match = text.match(regex);
+        if (match && match[1]) {
+          const parsed = parseScoreValue(match[1], maxValue);
+          if (parsed !== null) return parsed;
+        }
       }
     }
   }
   return null;
 }
 
+// Спеціальний пошук для Ethos (Chrome extension ethos.xyz)
+function findEthosScore(tweetElement) {
+  // Ethos додає бейдж біля юзернейму з credibility score (0-2800)
+  // Дефолт для новачків: 1200
+  
+  // Шукаємо в data-атрибутах
+  const attrScore = findScoreInAttributes(tweetElement, [
+    'data-ethos-score', 
+    'data-ethos-credibility',
+    'data-credibility-score',
+    'data-cred-score'
+  ], 2800);
+  if (attrScore !== null) return attrScore;
+  
+  // Шукаємо в тексті (Ethos badge)
+  const textScore = findScoreInText(tweetElement, [
+    'Ethos', 
+    'Credibility', 
+    'Cred',
+    'Credibility Score'
+  ], 2800);
+  if (textScore !== null) return textScore;
+  
+  // Шукаємо специфічні класи Ethos розширення
+  const ethosElements = tweetElement.querySelectorAll('[class*="ethos"], [class*="Ethos"], [class*="credibility"]');
+  for (const el of ethosElements) {
+    const text = el.innerText || el.textContent || '';
+    const match = text.match(/(\d{3,4})/);
+    if (match) {
+      const score = parseScoreValue(match[1], 2800);
+      if (score !== null && score >= 0) return score;
+    }
+  }
+  
+  return null;
+}
+
+// Спеціальний пошук для Wallchain X Score (0-1000)
+function findWallchainScore(tweetElement) {
+  // Wallchain показує X Score біля профілю
+  
+  const attrScore = findScoreInAttributes(tweetElement, [
+    'data-wallchain-score',
+    'data-x-score',
+    'data-xscore',
+    'data-wallchain'
+  ], 1000);
+  if (attrScore !== null) return attrScore;
+  
+  const textScore = findScoreInText(tweetElement, [
+    'X Score',
+    'XScore',
+    'Wallchain',
+    'X-Score'
+  ], 1000);
+  if (textScore !== null) return textScore;
+  
+  // Шукаємо специфічні класи Wallchain
+  const wallchainElements = tweetElement.querySelectorAll('[class*="wallchain"], [class*="Wallchain"], [class*="xscore"], [class*="x-score"]');
+  for (const el of wallchainElements) {
+    const text = el.innerText || el.textContent || '';
+    const match = text.match(/(\d{1,4})/);
+    if (match) {
+      const score = parseScoreValue(match[1], 1000);
+      if (score !== null) return score;
+    }
+  }
+  
+  return null;
+}
+
+// Спеціальний пошук для Kaito Yaps Score
+function findKaitoYapsScore(tweetElement) {
+  // Kaito Radar показує Yaps метрику
+  
+  const attrScore = findScoreInAttributes(tweetElement, [
+    'data-yaps',
+    'data-yaps-score',
+    'data-kaito-yaps',
+    'data-kaito'
+  ], 99999);
+  if (attrScore !== null) return attrScore;
+  
+  const textScore = findScoreInText(tweetElement, [
+    'Yaps',
+    'yaps',
+    'YAPS'
+  ], 99999);
+  if (textScore !== null) return textScore;
+  
+  // Шукаємо Kaito елементи
+  const kaitoElements = tweetElement.querySelectorAll('[class*="kaito"], [class*="Kaito"], [class*="yaps"], [class*="Yaps"]');
+  for (const el of kaitoElements) {
+    const text = el.innerText || el.textContent || '';
+    const match = text.match(/(\d+)/);
+    if (match) {
+      const score = parseScoreValue(match[1], 99999);
+      if (score !== null) return score;
+    }
+  }
+  
+  return null;
+}
+
+// Спеціальний пошук для Moni Score (getmoni.io)
+function findMoniScore(tweetElement) {
+  // Moni показує Smart Followers score
+  
+  const attrScore = findScoreInAttributes(tweetElement, [
+    'data-moni-score',
+    'data-moni',
+    'data-smart-followers'
+  ], 10000);
+  if (attrScore !== null) return attrScore;
+  
+  const textScore = findScoreInText(tweetElement, [
+    'Moni',
+    'Moni Score',
+    'Smart Followers'
+  ], 10000);
+  if (textScore !== null) return textScore;
+  
+  // Шукаємо Moni елементи
+  const moniElements = tweetElement.querySelectorAll('[class*="moni"], [class*="Moni"], [class*="getmoni"]');
+  for (const el of moniElements) {
+    const text = el.innerText || el.textContent || '';
+    const match = text.match(/(\d+)/);
+    if (match) {
+      const score = parseScoreValue(match[1], 10000);
+      if (score !== null) return score;
+    }
+  }
+  
+  return null;
+}
+
+// Головна функція для витягування всіх репутаційних сигналів
 function extractReputationSignals(tweetElement) {
-  const ethos = findScoreInAttributes(tweetElement, ['data-ethos-score', 'data-credibility-score'], 2800) ||
-                findScoreInText(tweetElement, ['Ethos', 'Credibility', 'Cred score'], 2800);
-
-  const wallchain = findScoreInAttributes(tweetElement, ['data-wallchain-score', 'data-x-score'], 1000) ||
-                    findScoreInText(tweetElement, ['X Score', 'Wallchain'], 1000);
-
-  const kaitoYaps = findScoreInAttributes(tweetElement, ['data-yaps-score', 'data-kaito-yaps'], 9999) ||
-                    findScoreInText(tweetElement, ['Yaps', 'Kaito'], 9999);
-
-  const moni = findScoreInAttributes(tweetElement, ['data-moni-score'], 2000) ||
-               findScoreInText(tweetElement, ['Moni', 'Moni Score'], 2000);
-
+  const ethos = findEthosScore(tweetElement);
+  const wallchain = findWallchainScore(tweetElement);
+  const kaitoYaps = findKaitoYapsScore(tweetElement);
+  const moni = findMoniScore(tweetElement);
+  
+  // Логування для дебагу (можна вимкнути)
+  const author = getTweetAuthor(tweetElement);
+  if (ethos !== null || wallchain !== null || kaitoYaps !== null || moni !== null) {
+    console.log(`📊 @${author} reputation:`, { ethos, wallchain, kaitoYaps, moni });
+  }
+  
   return { ethos, wallchain, kaitoYaps, moni };
 }
 
+// Перевірка чи метрика проходить фільтр
 function metricPasses(value, min, max) {
   if (value === null || value === undefined) return null;
   if (max && max > 0) return value >= min && value <= max;
@@ -807,7 +971,48 @@ async function processNextTweetInLoop() {
         updateStatus('Auto-sending in 3s...');
         await wait(3000);
         
-        const sendBtn = document.querySelector('[data-testid="tweetButton"]');
+        // Try multiple selectors for send button (X.com changes these frequently)
+        let sendBtn = document.querySelector('[data-testid="tweetButton"]');
+        if (!sendBtn) {
+          sendBtn = document.querySelector('[data-testid="tweetButtonInline"]');
+        }
+        if (!sendBtn) {
+          // Find by aria-label
+          sendBtn = document.querySelector('button[aria-label="Post"]') || 
+                    document.querySelector('button[aria-label="Reply"]') ||
+                    document.querySelector('button[aria-label="Опублікувати"]') ||
+                    document.querySelector('button[aria-label="Відповісти"]');
+        }
+        if (!sendBtn) {
+          // Find button with "Reply" or "Post" text inside modal
+          const modal = document.querySelector('[role="dialog"]');
+          if (modal) {
+            const buttons = modal.querySelectorAll('button[role="button"]');
+            for (const btn of buttons) {
+              const text = btn.innerText?.toLowerCase() || '';
+              if (text.includes('reply') || text.includes('post') || text.includes('відповісти') || text.includes('опублікувати')) {
+                sendBtn = btn;
+                break;
+              }
+            }
+          }
+        }
+        if (!sendBtn) {
+          // Last resort: find by color/style (blue button)
+          const allButtons = document.querySelectorAll('button');
+          for (const btn of allButtons) {
+            const style = window.getComputedStyle(btn);
+            const bg = style.backgroundColor;
+            // Twitter blue is rgb(29, 155, 240) or similar
+            if (bg.includes('29, 155, 240') || bg.includes('29,155,240')) {
+              if (btn.offsetParent !== null && !btn.disabled) {
+                sendBtn = btn;
+                break;
+              }
+            }
+          }
+        }
+        
         if (sendBtn && !sendBtn.disabled) {
           console.log('🚀 Clicking send button:', sendBtn);
           sendBtn.click();
@@ -821,6 +1026,13 @@ async function processNextTweetInLoop() {
         } else {
           updateStatus('Send button not found or disabled.');
           console.error('❌ Send button issue:', sendBtn ? 'disabled' : 'not found');
+          // Log all buttons for debugging
+          console.log('Available buttons:', Array.from(document.querySelectorAll('button')).map(b => ({
+            testid: b.getAttribute('data-testid'),
+            ariaLabel: b.getAttribute('aria-label'),
+            text: b.innerText?.substring(0, 30),
+            disabled: b.disabled
+          })));
         }
       } else {
         updateStatus('Auto-send OFF. Pausing.');

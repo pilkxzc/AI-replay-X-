@@ -6,7 +6,7 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      width: 380px;
+      width: 420px;
       padding: 0;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background: #0a0a0a;
@@ -55,9 +55,12 @@
 
     .content {
       padding: 12px;
-      max-height: 450px;
+      max-height: 520px;
       overflow-y: auto;
     }
+    .content::-webkit-scrollbar { width: 6px; }
+    .content::-webkit-scrollbar-track { background: #0a0a0a; }
+    .content::-webkit-scrollbar-thumb { background: #1f3a27; border-radius: 3px; }
 
     .section {
       background: rgba(12, 16, 13, 0.9);
@@ -73,6 +76,12 @@
       color: #77ff9f;
       margin-bottom: 10px;
       letter-spacing: 0.5px;
+    }
+    .section-desc {
+      font-size: 10px;
+      color: #6a9a7a;
+      margin-bottom: 10px;
+      line-height: 1.4;
     }
 
     label {
@@ -150,12 +159,77 @@
       gap: 8px;
     }
     .row > * { flex: 1; }
+
+    /* Reputation filter card */
+    .rep-filter {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid #1a2a1e;
+      border-radius: 6px;
+      padding: 10px;
+      margin-top: 8px;
+    }
+    .rep-filter-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .rep-filter-header input[type="checkbox"] {
+      margin: 0;
+    }
+    .rep-filter-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #b5ffd1;
+    }
+    .rep-filter-desc {
+      font-size: 9px;
+      color: #5a8a6a;
+      margin-left: auto;
+    }
+    .rep-filter-inputs {
+      display: none;
+    }
+    .rep-filter.active .rep-filter-inputs {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .rep-filter-inputs > div {
+      flex: 1;
+    }
+    .rep-filter-inputs label {
+      font-size: 10px;
+      margin-top: 0;
+    }
+    .rep-filter-inputs input {
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+
+    .preset-select {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .preset-btn {
+      padding: 6px 10px;
+      font-size: 10px;
+      border: 1px solid #1c3320;
+      background: #0c120d;
+      color: #9acfae;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: #00ff41; color: #00ff41; }
+    .preset-btn.active { background: #00ff41; color: #000; border-color: #00ff41; }
   </style>
 </head>
 <body>
   <div class="header">
     <h1>⚡ OLLAMA AI COMMENTER</h1>
-    <div class="subtitle">Local AI • No Limits • Free Forever</div>
+    <div class="subtitle">Local AI • Works with Ethos, Wallchain, Kaito, Moni</div>
   </div>
 
   <div class="status-bar">
@@ -167,6 +241,17 @@
   </div>
 
   <div class="content">
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">🎯 Quick Presets</div>
+      <div class="preset-select">
+        <button class="preset-btn" data-preset="trust">Trust Only</button>
+        <button class="preset-btn" data-preset="builder">Builder</button>
+        <button class="preset-btn" data-preset="fast">Fast Engage</button>
+        <button class="preset-btn" data-preset="open">Open</button>
+      </div>
+    </div>
+
     <!-- Ollama Settings -->
     <div class="section">
       <div class="section-title">🤖 Ollama Settings</div>
@@ -178,6 +263,109 @@
       <input type="text" id="ollamaModel" value="llama3.2" placeholder="llama3.2 or qwen2.5:0.5b">
       
       <div class="info" id="ollamaInfo">Click Refresh to check connection</div>
+    </div>
+
+    <!-- Reputation Filters -->
+    <div class="section">
+      <div class="section-title">📊 Reputation Filters</div>
+      <div class="section-desc">
+        Фільтруйте твіти за скорами з розширень Ethos, Wallchain, Kaito, Moni.
+        Потрібно встановити відповідні Chrome розширення.
+      </div>
+
+      <!-- Ethos Filter -->
+      <div class="rep-filter" id="ethosFilter">
+        <div class="rep-filter-header">
+          <input type="checkbox" id="enableEthosFilter">
+          <span class="rep-filter-title">Ethos Credibility</span>
+          <span class="rep-filter-desc">0-2800 (default 1200)</span>
+        </div>
+        <div class="rep-filter-inputs">
+          <div>
+            <label>Min Score</label>
+            <input type="number" id="minEthosScore" value="1600" min="0" max="2800" placeholder="1600">
+          </div>
+          <div>
+            <label>Max Score</label>
+            <input type="number" id="maxEthosScore" value="2800" min="0" max="2800" placeholder="2800">
+          </div>
+        </div>
+      </div>
+
+      <!-- Wallchain Filter -->
+      <div class="rep-filter" id="wallchainFilter">
+        <div class="rep-filter-header">
+          <input type="checkbox" id="enableWallchainFilter">
+          <span class="rep-filter-title">Wallchain X Score</span>
+          <span class="rep-filter-desc">0-1000</span>
+        </div>
+        <div class="rep-filter-inputs">
+          <div>
+            <label>Min Score</label>
+            <input type="number" id="minWallchainScore" value="100" min="0" max="1000" placeholder="100">
+          </div>
+          <div>
+            <label>Max Score</label>
+            <input type="number" id="maxWallchainScore" value="1000" min="0" max="1000" placeholder="1000">
+          </div>
+        </div>
+      </div>
+
+      <!-- Kaito Yaps Filter -->
+      <div class="rep-filter" id="kaitoFilter">
+        <div class="rep-filter-header">
+          <input type="checkbox" id="enableKaitoFilter">
+          <span class="rep-filter-title">Kaito Yaps</span>
+          <span class="rep-filter-desc">Activity metric</span>
+        </div>
+        <div class="rep-filter-inputs">
+          <div>
+            <label>Min Yaps</label>
+            <input type="number" id="minKaitoYaps" value="50" min="0" placeholder="50">
+          </div>
+          <div>
+            <label>Max Yaps</label>
+            <input type="number" id="maxKaitoYaps" value="0" min="0" placeholder="0 = no limit">
+          </div>
+        </div>
+      </div>
+
+      <!-- Moni Filter -->
+      <div class="rep-filter" id="moniFilter">
+        <div class="rep-filter-header">
+          <input type="checkbox" id="enableMoniFilter">
+          <span class="rep-filter-title">Moni Score</span>
+          <span class="rep-filter-desc">Smart Followers</span>
+        </div>
+        <div class="rep-filter-inputs">
+          <div>
+            <label>Min Score</label>
+            <input type="number" id="minMoniScore" value="200" min="0" placeholder="200">
+          </div>
+          <div>
+            <label>Max Score</label>
+            <input type="number" id="maxMoniScore" value="0" min="0" placeholder="0 = no limit">
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Logic -->
+      <div class="row" style="margin-top: 10px;">
+        <div>
+          <label>Filter Logic</label>
+          <select id="reputationLogic">
+            <option value="any">ANY filter passes</option>
+            <option value="all">ALL filters must pass</option>
+          </select>
+        </div>
+        <div>
+          <label>If score missing</label>
+          <select id="reputationMissingPolicy">
+            <option value="allow">Allow tweet</option>
+            <option value="skip">Skip tweet</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <!-- Behavior Settings -->
@@ -207,7 +395,7 @@
       
       <label class="checkbox-wrapper">
         <input type="checkbox" id="skipReplies" checked>
-        <span>Skip replies (comment on original tweets only)</span>
+        <span>Skip replies (original tweets only)</span>
       </label>
     </div>
 
