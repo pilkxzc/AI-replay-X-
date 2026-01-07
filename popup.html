@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Ollama AI Commenter</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      width: 380px;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0a0a0a;
+      color: #e6e6e6;
+    }
+    .header {
+      background: linear-gradient(135deg, #0c0c0c 0%, #0d1f12 60%, #0f0f0f 100%);
+      padding: 16px;
+      border-bottom: 1px solid #122414;
+    }
+    .header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #00ff41;
+      margin-bottom: 4px;
+    }
+    .header .subtitle {
+      font-size: 11px;
+      color: #9acfae;
+    }
+    
+    .status-bar {
+      background: #0a0f0b;
+      padding: 8px 16px;
+      border-bottom: 1px solid #122414;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #9acfae;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #00ff41;
+      box-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
+    }
+    .status-dot.offline { background: #ff5a5a; box-shadow: 0 0 8px rgba(255, 90, 90, 0.5); }
+    .status-dot.checking { background: #ffaa00; }
+
+    .content {
+      padding: 12px;
+      max-height: 450px;
+      overflow-y: auto;
+    }
+
+    .section {
+      background: rgba(12, 16, 13, 0.9);
+      border: 1px solid #1a2a1e;
+      padding: 12px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #77ff9f;
+      margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    label {
+      display: block;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #9acfae;
+      font-weight: 600;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      margin-top: 4px;
+      padding: 8px 10px;
+      border: 1px solid #1c3320;
+      background: #0c120d;
+      color: #e6e6e6;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #00ff41;
+    }
+
+    .checkbox-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+    }
+    .checkbox-wrapper:hover { background: rgba(0, 255, 65, 0.05); }
+    input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: #00ff41;
+    }
+    .checkbox-wrapper span { font-size: 11px; color: #d0e9d8; }
+
+    .btn {
+      width: 100%;
+      padding: 10px;
+      margin-top: 8px;
+      border: 1px solid #1c3320;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      background: #0f140f;
+      color: #e6e6e6;
+      border-radius: 8px;
+    }
+    .btn:hover { border-color: #00ff41; color: #dfffe9; }
+    .btn-primary {
+      background: linear-gradient(135deg, #00ff41 0%, #07c13a 100%);
+      color: #051007;
+      border-color: #00ff41;
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #00e63b 0%, #06aa32 100%); }
+
+    .info {
+      font-size: 10px;
+      color: #6a9a7a;
+      margin-top: 6px;
+      padding: 6px;
+      background: rgba(0, 255, 65, 0.05);
+      border-radius: 4px;
+    }
+    .info.error { color: #ff6666; background: rgba(255, 68, 68, 0.1); }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    .row > * { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>⚡ OLLAMA AI COMMENTER</h1>
+    <div class="subtitle">Local AI • No Limits • Free Forever</div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-indicator" id="ollamaStatus">
+      <div class="status-dot checking"></div>
+      <span>CHECKING...</span>
+    </div>
+    <button class="btn" id="checkOllamaBtn" style="width: auto; padding: 4px 10px; margin: 0;">Refresh</button>
+  </div>
+
+  <div class="content">
+    <!-- Ollama Settings -->
+    <div class="section">
+      <div class="section-title">🤖 Ollama Settings</div>
+      
+      <label>Ollama URL</label>
+      <input type="text" id="ollamaUrl" value="http://127.0.0.1:11434" placeholder="http://127.0.0.1:11434">
+      
+      <label>Model</label>
+      <input type="text" id="ollamaModel" value="llama3.2" placeholder="llama3.2 or qwen2.5:0.5b">
+      
+      <div class="info" id="ollamaInfo">Click Refresh to check connection</div>
+    </div>
+
+    <!-- Behavior Settings -->
+    <div class="section">
+      <div class="section-title">⚙️ Behavior</div>
+      
+      <label>Language</label>
+      <select id="language">
+        <option value="en">English</option>
+        <option value="uk">Українська</option>
+      </select>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="autoSend">
+        <span>Auto-send comments</span>
+      </label>
+      
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="autoLike">
+        <span>Auto-like tweets</span>
+      </label>
+      
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="verifiedOnly">
+        <span>Verified users only</span>
+      </label>
+      
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="skipReplies" checked>
+        <span>Skip replies (comment on original tweets only)</span>
+      </label>
+    </div>
+
+    <!-- Timing Settings -->
+    <div class="section">
+      <div class="section-title">⏱️ Timing</div>
+      
+      <div class="row">
+        <div>
+          <label>Min Delay (sec)</label>
+          <input type="number" id="minDelay" value="5" min="1" max="60">
+        </div>
+        <div>
+          <label>Max Delay (sec)</label>
+          <input type="number" id="maxDelay" value="15" min="1" max="120">
+        </div>
+      </div>
+
+      <label>Like Probability (%)</label>
+      <input type="number" id="likeProbability" value="50" min="0" max="100">
+      
+      <label>Max Comments (0 = unlimited)</label>
+      <input type="number" id="maxComments" value="0" min="0">
+    </div>
+
+    <!-- Identity -->
+    <div class="section">
+      <div class="section-title">👤 Identity</div>
+      
+      <label>Your Username (to skip your own tweets)</label>
+      <input type="text" id="myUsername" placeholder="@yourusername">
+    </div>
+
+    <!-- Save Button -->
+    <button class="btn btn-primary" id="saveBtn">💾 Save Settings</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

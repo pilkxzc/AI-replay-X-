@@ -1,0 +1,164 @@
+/* Styles for the injected button */
+.gemini-reply-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  color: #536471;
+  transition: color 0.2s;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.gemini-reply-btn:hover {
+  color: #1d9bf0;
+}
+
+.gemini-reply-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  margin-right: 4px;
+}
+
+.gemini-loading {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+/* Auto-Pilot Panel */
+.gemini-auto-panel {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #0a0a0a;
+  color: #fff;
+  border: 1px solid #1a1a1a;
+  padding: 0;
+  z-index: 9999;
+  width: 240px;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  box-shadow: 0 4px 20px rgba(0, 255, 65, 0.1);
+  user-select: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.gemini-auto-panel-header {
+  background: linear-gradient(135deg, #111 0%, #0d1f12 100%);
+  padding: 12px 14px;
+  cursor: move;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #1a2a1e;
+}
+
+.gemini-auto-panel-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #00ff41;
+  letter-spacing: 0.5px;
+}
+
+.gemini-panel-drag-indicator {
+  width: 30px;
+  height: 4px;
+  background: #333;
+  border-radius: 2px;
+}
+
+.gemini-auto-panel-body {
+  padding: 14px;
+  background: #0a0a0a;
+}
+
+.gemini-auto-status {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #00ff41;
+  margin-bottom: 12px;
+  padding: 8px;
+  background: rgba(0, 255, 65, 0.08);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.gemini-auto-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.gemini-btn {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.gemini-btn-start {
+  background: linear-gradient(135deg, #00ff41 0%, #00cc33 100%);
+  color: #000;
+}
+
+.gemini-btn-start:hover:not(:disabled) {
+  background: linear-gradient(135deg, #00cc33 0%, #00aa2a 100%);
+  transform: translateY(-1px);
+}
+
+.gemini-btn-start:disabled {
+  background: #333;
+  color: #666;
+  cursor: not-allowed;
+}
+
+.gemini-btn-stop {
+  background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+  color: #fff;
+}
+
+.gemini-btn-stop:hover:not(:disabled) {
+  background: linear-gradient(135deg, #cc0000 0%, #aa0000 100%);
+  transform: translateY(-1px);
+}
+
+.gemini-btn-stop:disabled {
+  background: #333;
+  color: #666;
+  cursor: not-allowed;
+}
+
+/* Processing indicator */
+.gemini-processing {
+  position: relative;
+}
+
+.gemini-processing::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border: 2px solid #00ff41;
+  border-radius: 16px;
+  pointer-events: none;
+  animation: pulse-border 1.5s infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
