@@ -28,16 +28,32 @@ async function handleGenerateComment(request) {
   const tweetText = request.tweetText || '';
   const authorName = request.authorName || 'user';
   const language = request.language || 'en';
+  const imageBase64 = request.imageBase64 || null;
   
   // Get Ollama settings from storage
-  const settings = await chrome.storage.sync.get(['ollamaUrl', 'ollamaModel']);
+  const settings = await chrome.storage.sync.get(['ollamaUrl', 'ollamaModel', 'ollamaVisionModel']);
   const ollamaUrl = request.ollamaUrl || settings.ollamaUrl || 'http://localhost:11434';
   const ollamaModel = request.ollamaModel || settings.ollamaModel || 'qwen2.5:0.5b';
+  const visionModel = settings.ollamaVisionModel || 'llava:7b';
   
-  const prompt = buildPrompt(tweetText, authorName, language);
+  // Try vision model first if image is present
+  if (imageBase64) {
+    try {
+      console.log('🖼️ Trying vision model:', visionModel);
+      const prompt = buildPrompt(tweetText, authorName, language, true);
+      const response = await callOllama(ollamaUrl, visionModel, prompt, imageBase64);
+      return { comment: cleanResponse(response) };
+    } catch (error) {
+      // If vision model fails, fallback to text-only
+      console.warn('⚠️ Vision model failed, falling back to text model:', error.message);
+    }
+  }
+  
+  // Use text model (default or fallback)
+  const prompt = buildPrompt(tweetText, authorName, language, false);
   
   try {
-    const response = await callOllama(ollamaUrl, ollamaModel, prompt);
+    const response = await callOllama(ollamaUrl, ollamaModel, prompt, null);
     return { comment: cleanResponse(response) };
   } catch (error) {
     console.error('Ollama API error:', error);
@@ -45,68 +61,64 @@ async function handleGenerateComment(request) {
   }
 }
 
-function buildPrompt(tweetText, authorName, language) {
+function buildPrompt(tweetText, authorName, language, hasImage = false) {
   const langInstructions = {
-    en: 'Reply in English. Be casual and friendly.',
-    uk: 'Відповідай українською. Будь дружнім і невимушеним.',
-    ru: 'Отвечай по-русски. Будь дружелюбным и непринуждённым.',
-    es: 'Responde en español. Sé casual y amigable.',
-    de: 'Antworte auf Deutsch. Sei locker und freundlich.',
-    fr: 'Réponds en français. Sois décontracté et amical.',
-    pt: 'Responda em português. Seja casual e amigável.',
-    it: 'Rispondi in italiano. Sii casual e amichevole.',
-    pl: 'Odpowiedz po polsku. Bądź swobodny i przyjazny.',
-    ja: '日本語で返信してください。カジュアルでフレンドリーに。',
-    zh: '用中文回复。要随意友好。',
-    ko: '한국어로 답변해 주세요. 캐주얼하고 친근하게.'
+    en: 'Reply in English.',
+    uk: 'Відповідай українською.',
+    ru: 'Отвечай по-русски.',
+    es: 'Responde en español.',
+    de: 'Antworte auf Deutsch.',
+    fr: 'Réponds en français.',
+    pt: 'Responda em português.',
+    it: 'Rispondi in italiano.',
+    pl: 'Odpowiedz po polsku.',
+    ja: '日本語で返信してください。',
+    zh: '用中文回复。',
+    ko: '한국어로 답변해 주세요.'
   };
 
-  const greetings = [
-    '', 'Hey!', 'Nice!', 'Oh wow', 'Haha', 'True!', 'Right?', 
-    'Yep', 'Hmm', 'Interesting', 'Cool', 'Awesome', 'lol', 
-    'fr fr', 'deadass', 'no cap', 'facts', 'based', 'W take',
-    'love this', 'this is it', 'exactly', 'so true', 'real talk',
-    '', '', '', '' // More empty for variety
-  ];
-
-  const tones = [
-    'genuinely curious',
-    'supportive and encouraging', 
-    'thoughtfully agreeing',
-    'adding a personal perspective',
-    'casually engaging',
-    'playfully responding',
-    'showing interest',
-    'being relatable',
-    'keeping it real'
-  ];
-
-  const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-  const tone = tones[Math.floor(Math.random() * tones.length)];
   const langNote = langInstructions[language] || langInstructions.en;
   
-  const maxLen = Math.floor(Math.random() * 80) + 60; // 60-140 chars
+  const imageContext = hasImage ? `
+The tweet contains an image. React naturally to what you see but DO NOT describe the image.
+Never say interesting nice pic cool photo or similar generic image comments.` : '';
+  
+  return `Write a tweet reply. EXTREMELY SHORT.
 
-  return `You are replying to a tweet. Write a short, natural reply like a real person would.
+Tweet: "${tweetText}"${imageContext}
 
-Tweet by @${authorName}: "${tweetText}"
-
-Instructions:
+RULES:
 - ${langNote}
-- Tone: ${tone}
-- ${greeting ? `Maybe start with "${greeting}" or similar` : 'No greeting needed'}
-- Max ${maxLen} characters
-- No hashtags
-- No emojis unless it fits naturally
-- Sound human, not like AI
-- Don't repeat what they said
-- One sentence max
-- Can include typos or casual abbreviations occasionally
+- EXACTLY 3 to 6 words only
+- NO PUNCTUATION no commas no periods no dots
+- NEVER USE EMOJIS absolutely forbidden
+- NO hashtags
+- NO mentions
+- lowercase only
+- sound human casual natural
+- never say interesting nice cool great about images
 
-Reply:`;
+Examples:
+- yeah makes sense
+- facts tho
+- fair point there
+- not sure about that
+- prob true tbh
+- same here
+- idk seems off
+- can see that
+- true
+- nah not really
+- solid point
+- fair enough
+- real talk
+- based take
+- hard agree
+
+JUST WRITE THE REPLY nothing else. 3-6 words no punctuation.`;
 }
 
-async function callOllama(baseUrl, model, prompt) {
+async function callOllama(baseUrl, model, prompt, imageBase64 = null) {
   let url = baseUrl.trim();
   
   // Fix URL
@@ -120,57 +132,137 @@ async function callOllama(baseUrl, model, prompt) {
     url = url.slice(0, -1);
   }
 
-  const response = await fetch(`${url}/api/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: model || 'qwen2.5:0.5b',
-      prompt: prompt,
-      stream: false,
-      options: {
-        temperature: 0.8,
-        top_p: 0.9,
-        num_predict: 80
-      }
-    }),
-    signal: AbortSignal.timeout(30000)
-  });
-
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Ollama error ${response.status}: ${text}`);
+  // Build request body
+  const requestBody = {
+    model: model || 'qwen2.5:0.5b',
+    prompt: prompt,
+    stream: false,
+    options: {
+      temperature: 0.8,
+      top_p: 0.9,
+      num_predict: 80
+    }
+  };
+  
+  // Add image for vision models
+  if (imageBase64) {
+    requestBody.images = [imageBase64];
+    console.log('🖼️ Sending image to vision model:', model);
   }
 
-  const data = await response.json();
-  return data.response || '';
+  try {
+    const response = await fetch(`${url}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(60000) // Longer timeout for vision
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      if (response.status === 404) {
+        throw new Error(`Model "${model}" not found. Install it: ollama pull ${model}`);
+      }
+      if (response.status === 403) {
+        throw new Error('CORS blocked. Run Ollama with: $env:OLLAMA_ORIGINS="*"; ollama serve');
+      }
+      throw new Error(`Ollama error ${response.status}: ${text.substring(0, 100)}`);
+    }
+
+    const data = await response.json();
+    return data.response || '';
+  } catch (error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      throw new Error('Ollama request timeout. Check if Ollama is running.');
+    }
+    if (error.message.includes('Failed to fetch')) {
+      throw new Error('Cannot connect to Ollama. Make sure Ollama is running: ollama serve');
+    }
+    throw error;
+  }
 }
 
 function cleanResponse(text) {
   let clean = text.trim();
   
-  // Remove quotes
+  // REMOVE ALL EMOJIS - comprehensive removal
+  clean = clean.replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '');
+  clean = clean.replace(/[\u{1F300}-\u{1FAF8}]/gu, ''); // extended emoji range
+  clean = clean.replace(/[\u{2600}-\u{26FF}]/gu, ''); // misc symbols
+  clean = clean.replace(/[\u{2700}-\u{27BF}]/gu, ''); // dingbats
+  clean = clean.replace(/[\u{FE00}-\u{FE0F}]/gu, ''); // variation selectors
+  clean = clean.replace(/[\u{1F000}-\u{1FFFF}]/gu, ''); // all supplemental symbols
+  
+  // Remove quotes around response
   if ((clean.startsWith('"') && clean.endsWith('"')) ||
       (clean.startsWith("'") && clean.endsWith("'"))) {
     clean = clean.slice(1, -1);
   }
+  clean = clean.replace(/^"|"$/g, '').replace(/^'|'$/g, '');
   
   // Remove common AI prefixes
   const prefixes = [
     /^(reply|response|comment|here'?s?|my reply|my response):\s*/i,
     /^(sure|ok|okay|alright)[,!.]?\s*/i,
     /^@\w+\s+/,
+    /^(user|you)[,!.]?\s*/i,
   ];
   
   for (const prefix of prefixes) {
     clean = clean.replace(prefix, '');
   }
   
-  // Limit length
-  if (clean.length > 280) {
-    clean = clean.substring(0, 277) + '...';
+  // Remove hashtags and mentions
+  clean = clean.replace(/#\w+/g, '');
+  clean = clean.replace(/@\w+/g, '');
+  
+  // Remove generic image comments
+  const genericPhrases = [
+    /^interesting.*/i, /^nice.*/i, /^cool.*/i, /^great.*/i,
+    /^awesome.*/i, /^beautiful.*/i, /^looks\s*(good|great|nice|cool).*/i,
+    /^amazing.*/i, /^love\s*(it|this|that).*/i, /^wow.*/i
+  ];
+  
+  for (const phrase of genericPhrases) {
+    if (phrase.test(clean.trim())) {
+      // Pick random replacement
+      const replacements = ['solid point', 'fair enough', 'makes sense', 'real talk', 'true that', 'hard agree'];
+      clean = replacements[Math.floor(Math.random() * replacements.length)];
+      break;
+    }
   }
   
-  return clean.trim();
+  // REMOVE ALL PUNCTUATION - commas, periods, exclamation marks, question marks etc
+  clean = clean.replace(/[.,!?;:()\[\]{}"'`~@#$%^&*+=<>|\\\/]/g, '');
+  
+  // Remove multiple spaces
+  clean = clean.replace(/\s+/g, ' ').trim();
+  
+  // Enforce word limit: pick random from 3, 4, or 6 words max
+  const targetWordCounts = [3, 4, 6];
+  const targetCount = targetWordCounts[Math.floor(Math.random() * targetWordCounts.length)];
+  
+  let words = clean.split(/\s+/).filter(w => w.length > 0);
+  
+  // If too many words, truncate to target
+  if (words.length > targetCount) {
+    words = words.slice(0, targetCount);
+  }
+  
+  // Rebuild clean text
+  clean = words.join(' ').toLowerCase();
+  
+  // Final safety check - remove any remaining non-letter/space/hyphen chars
+  clean = clean.replace(/[^a-zA-Z\u0430-\u044f\u0410-\u042f\u0456\u0406\u0457\u0407\u0454\u0404\u0491\u0490\s\-']/g, '');
+  clean = clean.replace(/\s+/g, ' ').trim();
+  
+  // If empty after cleaning, return fallback
+  if (!clean || clean.length < 2) {
+    const fallbacks = ['fair enough', 'makes sense', 'true', 'same tbh', 'real talk', 'based'];
+    clean = fallbacks[Math.floor(Math.random() * fallbacks.length)];
+  }
+  
+  return clean;
 }
 
 async function checkOllamaConnection(baseUrl) {

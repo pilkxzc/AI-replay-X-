@@ -6,224 +6,399 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      width: 420px;
+      width: 440px;
       padding: 0;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: #0a0a0a;
+      font-family: 'Courier New', 'Consolas', monospace;
+      background: #000;
       color: #e6e6e6;
+      position: relative;
+      overflow: hidden;
     }
+    
+    body::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00ff41, transparent);
+      animation: scanline 2s linear infinite;
+    }
+    
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    
     .header {
-      background: linear-gradient(135deg, #0c0c0c 0%, #0d1f12 60%, #0f0f0f 100%);
-      padding: 16px;
-      border-bottom: 1px solid #122414;
+      background: linear-gradient(135deg, #000 0%, #0a0a0a 50%, #000 100%);
+      padding: 18px 20px;
+      border-bottom: 2px solid #00ff41;
+      position: relative;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
     }
+    
+    .header::before {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 0 10px 10px;
+      border-color: transparent transparent #00ff41 transparent;
+    }
+    
     .header h1 {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 18px;
+      font-weight: 900;
       color: #00ff41;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-shadow: 0 0 15px rgba(0, 255, 65, 0.7);
+      animation: glitch 3s infinite;
     }
+    
+    @keyframes glitch {
+      0%, 90%, 100% { text-shadow: 0 0 15px rgba(0, 255, 65, 0.7); }
+      91% { text-shadow: 2px 0 5px rgba(255, 0, 85, 0.7), -2px 0 5px rgba(0, 255, 255, 0.7); }
+      92% { text-shadow: 0 0 15px rgba(0, 255, 65, 0.7); }
+    }
+    
     .header .subtitle {
-      font-size: 11px;
-      color: #9acfae;
+      font-size: 10px;
+      color: #66ff88;
+      letter-spacing: 1px;
+      text-transform: uppercase;
     }
     
     .status-bar {
-      background: #0a0f0b;
-      padding: 8px 16px;
-      border-bottom: 1px solid #122414;
+      background: #000;
+      padding: 10px 20px;
+      border-bottom: 1px solid rgba(0, 255, 65, 0.2);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      position: relative;
     }
+    
+    .status-bar::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 80px;
+      height: 1px;
+      background: #00ff41;
+      box-shadow: 0 0 10px rgba(0, 255, 65, 0.8);
+    }
+    
     .status-indicator {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      color: #9acfae;
+      gap: 8px;
+      font-size: 10px;
+      color: #66ff88;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-weight: 700;
     }
     .status-dot {
       width: 8px;
       height: 8px;
-      border-radius: 50%;
       background: #00ff41;
-      box-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      box-shadow: 0 0 10px rgba(0, 255, 65, 0.8);
+      animation: dotPulse 1.5s infinite;
     }
-    .status-dot.offline { background: #ff5a5a; box-shadow: 0 0 8px rgba(255, 90, 90, 0.5); }
-    .status-dot.checking { background: #ffaa00; }
+    
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+    
+    .status-dot.offline { 
+      background: #ff0055; 
+      box-shadow: 0 0 10px rgba(255, 0, 85, 0.8); 
+      animation: none;
+    }
+    .status-dot.checking { 
+      background: #ffaa00;
+      box-shadow: 0 0 10px rgba(255, 170, 0, 0.8);
+    }
 
     .content {
-      padding: 12px;
+      padding: 16px;
       max-height: 520px;
       overflow-y: auto;
+      background: 
+        linear-gradient(0deg, rgba(0, 255, 65, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 65, 0.02) 1px, transparent 1px);
+      background-size: 20px 20px;
     }
-    .content::-webkit-scrollbar { width: 6px; }
-    .content::-webkit-scrollbar-track { background: #0a0a0a; }
-    .content::-webkit-scrollbar-thumb { background: #1f3a27; border-radius: 3px; }
+    .content::-webkit-scrollbar { width: 8px; }
+    .content::-webkit-scrollbar-track { background: #000; }
+    .content::-webkit-scrollbar-thumb { 
+      background: #00ff41; 
+      box-shadow: inset 0 0 5px rgba(0, 255, 65, 0.5);
+    }
 
     .section {
-      background: rgba(12, 16, 13, 0.9);
-      border: 1px solid #1a2a1e;
-      padding: 12px;
-      margin-bottom: 10px;
-      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.8);
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      border-left: 3px solid #00ff41;
+      padding: 14px;
+      margin-bottom: 12px;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+      position: relative;
     }
+    
+    .section::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 8px 8px 0;
+      border-color: transparent #00ff41 transparent transparent;
+    }
+    
     .section-title {
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 900;
       text-transform: uppercase;
-      color: #77ff9f;
-      margin-bottom: 10px;
-      letter-spacing: 0.5px;
+      color: #00ff41;
+      margin-bottom: 12px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px rgba(0, 255, 65, 0.5);
     }
     .section-desc {
-      font-size: 10px;
-      color: #6a9a7a;
-      margin-bottom: 10px;
-      line-height: 1.4;
+      font-size: 9px;
+      color: #66ff88;
+      margin-bottom: 12px;
+      line-height: 1.5;
+      opacity: 0.8;
     }
 
     label {
       display: block;
-      margin-top: 8px;
-      font-size: 11px;
-      color: #9acfae;
-      font-weight: 600;
+      margin-top: 10px;
+      font-size: 10px;
+      color: #66ff88;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
     }
     input[type="text"], input[type="number"], select {
       width: 100%;
-      margin-top: 4px;
-      padding: 8px 10px;
-      border: 1px solid #1c3320;
-      background: #0c120d;
-      color: #e6e6e6;
-      font-size: 12px;
-      border-radius: 6px;
+      margin-top: 6px;
+      padding: 10px 12px;
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      background: #000;
+      color: #00ff41;
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+      transition: all 0.2s;
     }
     input:focus, select:focus {
       outline: none;
       border-color: #00ff41;
+      box-shadow: 0 0 15px rgba(0, 255, 65, 0.3), inset 0 0 10px rgba(0, 255, 65, 0.1);
     }
 
     .checkbox-wrapper {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 8px;
+      gap: 10px;
+      margin-top: 10px;
       cursor: pointer;
-      padding: 6px;
-      border-radius: 6px;
+      padding: 8px;
+      border: 1px solid transparent;
+      transition: all 0.2s;
     }
-    .checkbox-wrapper:hover { background: rgba(0, 255, 65, 0.05); }
+    .checkbox-wrapper:hover { 
+      background: rgba(0, 255, 65, 0.05); 
+      border-color: rgba(0, 255, 65, 0.2);
+    }
     input[type="checkbox"] {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       accent-color: #00ff41;
+      cursor: pointer;
     }
-    .checkbox-wrapper span { font-size: 11px; color: #d0e9d8; }
+    .checkbox-wrapper span { 
+      font-size: 10px; 
+      color: #b8ffcc;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
 
     .btn {
       width: 100%;
-      padding: 10px;
-      margin-top: 8px;
-      border: 1px solid #1c3320;
-      font-size: 11px;
-      font-weight: 700;
+      padding: 12px;
+      margin-top: 10px;
+      border: 2px solid rgba(0, 255, 65, 0.3);
+      font-size: 10px;
+      font-weight: 900;
       text-transform: uppercase;
+      letter-spacing: 1.5px;
       cursor: pointer;
-      background: #0f140f;
-      color: #e6e6e6;
-      border-radius: 8px;
+      background: #000;
+      color: #00ff41;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
     }
-    .btn:hover { border-color: #00ff41; color: #dfffe9; }
+    
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.2), transparent);
+      transition: left 0.5s;
+    }
+    
+    .btn:hover::before {
+      left: 100%;
+    }
+    
+    .btn:hover { 
+      border-color: #00ff41; 
+      box-shadow: 0 0 20px rgba(0, 255, 65, 0.4), inset 0 0 20px rgba(0, 255, 65, 0.1);
+      transform: translateY(-2px);
+    }
+    
+    .btn:active {
+      transform: translateY(0);
+    }
+    
     .btn-primary {
-      background: linear-gradient(135deg, #00ff41 0%, #07c13a 100%);
-      color: #051007;
+      background: rgba(0, 255, 65, 0.1);
+      color: #00ff41;
       border-color: #00ff41;
+      text-shadow: 0 0 10px rgba(0, 255, 65, 0.5);
     }
-    .btn-primary:hover { background: linear-gradient(135deg, #00e63b 0%, #06aa32 100%); }
+    .btn-primary:hover { 
+      background: rgba(0, 255, 65, 0.2);
+      box-shadow: 0 0 30px rgba(0, 255, 65, 0.6), inset 0 0 30px rgba(0, 255, 65, 0.2);
+    }
 
     .info {
-      font-size: 10px;
-      color: #6a9a7a;
-      margin-top: 6px;
-      padding: 6px;
+      font-size: 9px;
+      color: #66ff88;
+      margin-top: 8px;
+      padding: 8px;
       background: rgba(0, 255, 65, 0.05);
-      border-radius: 4px;
+      border-left: 2px solid rgba(0, 255, 65, 0.3);
+      font-family: 'Courier New', monospace;
     }
-    .info.error { color: #ff6666; background: rgba(255, 68, 68, 0.1); }
+    .info.error { 
+      color: #ff6688; 
+      background: rgba(255, 0, 85, 0.05); 
+      border-left-color: #ff0055;
+    }
 
     .row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
     }
     .row > * { flex: 1; }
 
     /* Reputation filter card */
     .rep-filter {
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid #1a2a1e;
-      border-radius: 6px;
-      padding: 10px;
-      margin-top: 8px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      padding: 12px;
+      margin-top: 10px;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+      transition: all 0.2s;
+    }
+    .rep-filter:hover {
+      border-color: rgba(0, 255, 65, 0.4);
+      background: rgba(0, 255, 65, 0.02);
     }
     .rep-filter-header {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       margin-bottom: 8px;
     }
     .rep-filter-header input[type="checkbox"] {
       margin: 0;
     }
     .rep-filter-title {
-      font-size: 12px;
-      font-weight: 600;
-      color: #b5ffd1;
+      font-size: 11px;
+      font-weight: 700;
+      color: #00ff41;
+      text-transform: uppercase;
+      letter-spacing: 1px;
     }
     .rep-filter-desc {
-      font-size: 9px;
-      color: #5a8a6a;
+      font-size: 8px;
+      color: #66ff88;
       margin-left: auto;
+      opacity: 0.7;
     }
     .rep-filter-inputs {
       display: none;
     }
     .rep-filter.active .rep-filter-inputs {
       display: flex;
-      gap: 8px;
-      margin-top: 8px;
+      gap: 10px;
+      margin-top: 10px;
     }
     .rep-filter-inputs > div {
       flex: 1;
     }
     .rep-filter-inputs label {
-      font-size: 10px;
+      font-size: 9px;
       margin-top: 0;
     }
     .rep-filter-inputs input {
-      padding: 6px 8px;
-      font-size: 11px;
+      padding: 8px 10px;
+      font-size: 10px;
     }
 
     .preset-select {
       display: flex;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     .preset-btn {
-      padding: 6px 10px;
-      font-size: 10px;
-      border: 1px solid #1c3320;
-      background: #0c120d;
-      color: #9acfae;
-      border-radius: 4px;
+      padding: 8px 12px;
+      font-size: 9px;
+      font-weight: 900;
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      background: #000;
+      color: #66ff88;
       cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      transition: all 0.2s;
     }
-    .preset-btn:hover { border-color: #00ff41; color: #00ff41; }
-    .preset-btn.active { background: #00ff41; color: #000; border-color: #00ff41; }
+    .preset-btn:hover { 
+      border-color: #00ff41; 
+      color: #00ff41;
+      box-shadow: 0 0 15px rgba(0, 255, 65, 0.3);
+    }
+    .preset-btn.active { 
+      background: rgba(0, 255, 65, 0.15); 
+      color: #00ff41; 
+      border-color: #00ff41;
+      box-shadow: 0 0 20px rgba(0, 255, 65, 0.4), inset 0 0 20px rgba(0, 255, 65, 0.1);
+    }
   </style>
 </head>
 <body>
@@ -259,8 +434,14 @@
       <label>Ollama URL</label>
       <input type="text" id="ollamaUrl" value="http://127.0.0.1:11434" placeholder="http://127.0.0.1:11434">
       
-      <label>Model</label>
+      <label>Text Model</label>
       <input type="text" id="ollamaModel" value="llama3.2" placeholder="llama3.2 or qwen2.5:0.5b">
+      
+      <label>Vision Model (for images)</label>
+      <input type="text" id="ollamaVisionModel" value="llava:7b" placeholder="llava:7b, llava:13b, bakllava">
+      <div class="info" style="margin-top: 4px; font-size: 9px;">
+        Run: <code style="color: #00ff41;">ollama pull llava:7b</code> to install
+      </div>
       
       <div class="info" id="ollamaInfo">Click Refresh to check connection</div>
     </div>
@@ -426,7 +607,101 @@
       <div class="section-title">👤 Identity</div>
       
       <label>Your Username (to skip your own tweets)</label>
-      <input type="text" id="myUsername" placeholder="@yourusername">
+      <input type="text" id="myUsername" placeholder="yourusername">
+      <div class="info">Без символу @. Плагін не буде коментувати ваші твіти.</div>
+    </div>
+    
+    <!-- Blacklist -->
+    <div class="section">
+      <div class="section-title">🚫 Blacklist</div>
+      <div class="section-desc">Користувачі яких треба ігнорувати (кожен з нової строки, без @)</div>
+      
+      <label>Blacklisted Users</label>
+      <textarea id="blacklistUsers" rows="4" style="width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid rgba(0, 255, 65, 0.3); background: #000; color: #00ff41; font-size: 11px; font-family: 'Courier New', monospace; resize: vertical;" placeholder="user1&#10;user2&#10;user3"></textarea>
+      
+      <label>Blacklisted Words (не коментувати якщо твіт містить ці слова)</label>
+      <textarea id="blacklistWords" rows="3" style="width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid rgba(0, 255, 65, 0.3); background: #000; color: #00ff41; font-size: 11px; font-family: 'Courier New', monospace; resize: vertical;" placeholder="spam&#10;giveaway&#10;airdrop"></textarea>
+    </div>
+
+    <!-- X Pro Autonomous Mode -->
+    <div class="section" style="border: 2px solid #00d9ff; background: rgba(0, 217, 255, 0.05);">
+      <div class="section-title">🤖 X Pro Autonomous Mode</div>
+      <p style="font-size: 11px; color: #00d9ff; margin-bottom: 12px;">
+        Full autopilot for pro.x.com - multi-threaded autonomous engagement
+      </p>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="proAutoMode">
+        <span>Enable Pro Autonomous Mode</span>
+      </label>
+
+      <div class="row">
+        <div>
+          <label>Min Delay (sec)</label>
+          <input type="number" id="proMinDelay" value="15" min="5" max="120">
+        </div>
+        <div>
+          <label>Max Delay (sec)</label>
+          <input type="number" id="proMaxDelay" value="45" min="10" max="300">
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Reply Probability (%)</label>
+          <input type="number" id="proReplyProbability" value="40" min="0" max="100">
+        </div>
+        <div>
+          <label>Like Probability (%)</label>
+          <input type="number" id="proLikeProbability" value="60" min="0" max="100">
+        </div>
+      </div>
+
+      <label>Max Replies per Session (0 = unlimited)</label>
+      <input type="number" id="proMaxReplies" value="0" min="0">
+
+      <label>Language for Pro Mode</label>
+      <select id="proLanguage">
+        <option value="en">English</option>
+        <option value="uk">Українська</option>
+      </select>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="proSmartScroll" checked>
+        <span>Smart scrolling with human-like patterns</span>
+      </label>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="proSessionBreaks" checked>
+        <span>Take random breaks (45-90 min sessions)</span>
+      </label>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="proReplyToMentions" checked>
+        <span>Reply to mentions/notifications (@megumin_xz)</span>
+      </label>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" id="proOnlyNewTweets">
+        <span>Only reply to new tweets (within time limit)</span>
+      </label>
+
+      <label>Max tweet age (minutes)</label>
+      <input type="number" id="proMaxTweetAge" value="60" min="5" max="1440" placeholder="60">
+
+      <div style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 4px;">
+        <p style="font-size: 10px; color: #66ff88; margin-bottom: 6px;">
+          🛡️ Anti-Detection Features:
+        </p>
+        <ul style="font-size: 9px; color: #999; list-style: none; padding-left: 0;">
+          <li>✓ Human-like typing with typos & corrections</li>
+          <li>✓ Variable timing based on time of day</li>
+          <li>✓ Natural scrolling & mouse movements</li>
+          <li>✓ Random pauses & idle behaviors</li>
+          <li>✓ Session breaks & activity patterns</li>
+          <li>✓ Multi-thread rotation</li>
+        </ul>
+      </div>
     </div>
 
     <!-- Save Button -->

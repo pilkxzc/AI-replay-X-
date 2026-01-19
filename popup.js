@@ -2,6 +2,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Elements
   const ollamaUrlInput = document.getElementById('ollamaUrl');
   const ollamaModelInput = document.getElementById('ollamaModel');
+  const ollamaVisionModelInput = document.getElementById('ollamaVisionModel');
+  const customPromptInput = document.getElementById('customPrompt');
   const languageInput = document.getElementById('language');
   const autoSendInput = document.getElementById('autoSend');
   const autoLikeInput = document.getElementById('autoLike');
@@ -12,10 +14,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const likeProbabilityInput = document.getElementById('likeProbability');
   const maxCommentsInput = document.getElementById('maxComments');
   const myUsernameInput = document.getElementById('myUsername');
+  const blacklistUsersInput = document.getElementById('blacklistUsers');
+  const blacklistWordsInput = document.getElementById('blacklistWords');
   const saveBtn = document.getElementById('saveBtn');
   const checkOllamaBtn = document.getElementById('checkOllamaBtn');
   const ollamaStatusEl = document.getElementById('ollamaStatus');
   const ollamaInfoEl = document.getElementById('ollamaInfo');
+
+  // Pro Mode Elements
+  const proAutoModeInput = document.getElementById('proAutoMode');
+  const proMinDelayInput = document.getElementById('proMinDelay');
+  const proMaxDelayInput = document.getElementById('proMaxDelay');
+  const proReplyProbabilityInput = document.getElementById('proReplyProbability');
+  const proLikeProbabilityInput = document.getElementById('proLikeProbability');
+  const proMaxRepliesInput = document.getElementById('proMaxReplies');
+  const proLanguageInput = document.getElementById('proLanguage');
+  const proSmartScrollInput = document.getElementById('proSmartScroll');
+  const proSessionBreaksInput = document.getElementById('proSessionBreaks');
+  const proReplyToMentionsInput = document.getElementById('proReplyToMentions');
+  const proOnlyNewTweetsInput = document.getElementById('proOnlyNewTweets');
+  const proMaxTweetAgeInput = document.getElementById('proMaxTweetAge');
 
   // Reputation filter elements
   const enableEthosFilter = document.getElementById('enableEthosFilter');
@@ -33,46 +51,160 @@ document.addEventListener('DOMContentLoaded', () => {
   const reputationLogicInput = document.getElementById('reputationLogic');
   const reputationMissingPolicyInput = document.getElementById('reputationMissingPolicy');
 
-  // Presets
+  // Check if required elements exist
+  if (!ollamaUrlInput || !ollamaModelInput || !saveBtn) {
+    console.error('Required popup elements not found!');
+    return;
+  }
+
+  // Розширені пресети
   const presets = {
     trust: {
-      name: 'Trust Only',
+      name: '🛡️ Тільки перевірені',
       ollamaModel: 'qwen2.5:0.5b',
-      language: 'en',
+      language: 'uk',
       autoSend: false,
       autoLike: true,
       verifiedOnly: true,
       skipReplies: true,
-      minDelay: 10,
+      minDelay: 12,
       maxDelay: 25,
-      likeProbability: 30,
-      maxComments: 20,
+      likeProbability: 35,
+      maxComments: 15,
       enableEthosFilter: true,
-      minEthosScore: 1600,
+      minEthosScore: 1800,
       maxEthosScore: 2800,
       enableWallchainFilter: true,
-      minWallchainScore: 150,
+      minWallchainScore: 200,
       maxWallchainScore: 1000,
       enableKaitoFilter: true,
-      minKaitoYaps: 100,
+      minKaitoYaps: 150,
       maxKaitoYaps: 0,
       enableMoniFilter: true,
-      minMoniScore: 300,
+      minMoniScore: 400,
       maxMoniScore: 0,
-      reputationLogic: 'any',
+      reputationLogic: 'all',
       reputationMissingPolicy: 'skip'
     },
     builder: {
-      name: 'Builder',
+      name: '🏗️ Білдери',
       ollamaModel: 'qwen2.5:0.5b',
       language: 'en',
       autoSend: true,
       autoLike: true,
       verifiedOnly: false,
       skipReplies: true,
-      minDelay: 6,
-      maxDelay: 14,
+      minDelay: 8,
+      maxDelay: 18,
       likeProbability: 60,
+      maxComments: 30,
+      enableEthosFilter: true,
+      minEthosScore: 1500,
+      maxEthosScore: 2800,
+      enableWallchainFilter: true,
+      minWallchainScore: 120,
+      maxWallchainScore: 1000,
+      enableKaitoFilter: true,
+      minKaitoYaps: 80,
+      maxKaitoYaps: 0,
+      enableMoniFilter: false,
+      minMoniScore: 200,
+      maxMoniScore: 0,
+      reputationLogic: 'any',
+      reputationMissingPolicy: 'allow'
+    },
+    influencer: {
+      name: '💎 Інфлюенсери',
+      ollamaModel: 'llama3.2',
+      language: 'en',
+      autoSend: true,
+      autoLike: true,
+      verifiedOnly: true,
+      skipReplies: true,
+      minDelay: 15,
+      maxDelay: 30,
+      likeProbability: 80,
+      maxComments: 10,
+      enableEthosFilter: true,
+      minEthosScore: 2000,
+      maxEthosScore: 2800,
+      enableWallchainFilter: true,
+      minWallchainScore: 300,
+      maxWallchainScore: 1000,
+      enableKaitoFilter: true,
+      minKaitoYaps: 200,
+      maxKaitoYaps: 0,
+      enableMoniFilter: true,
+      minMoniScore: 500,
+      maxMoniScore: 0,
+      reputationLogic: 'all',
+      reputationMissingPolicy: 'skip'
+    },
+    active: {
+      name: '⚡ Активні',
+      ollamaModel: 'qwen2.5:0.5b',
+      language: 'uk',
+      autoSend: true,
+      autoLike: true,
+      verifiedOnly: false,
+      skipReplies: false,
+      minDelay: 5,
+      maxDelay: 12,
+      likeProbability: 55,
+      maxComments: 50,
+      enableEthosFilter: true,
+      minEthosScore: 1300,
+      maxEthosScore: 2800,
+      enableWallchainFilter: false,
+      minWallchainScore: 80,
+      maxWallchainScore: 1000,
+      enableKaitoFilter: true,
+      minKaitoYaps: 100,
+      maxKaitoYaps: 0,
+      enableMoniFilter: false,
+      minMoniScore: 150,
+      maxMoniScore: 0,
+      reputationLogic: 'any',
+      reputationMissingPolicy: 'allow'
+    },
+    fast: {
+      name: '🚀 Швидкий',
+      ollamaModel: 'qwen2.5:0.5b',
+      language: 'en',
+      autoSend: true,
+      autoLike: true,
+      verifiedOnly: false,
+      skipReplies: false,
+      minDelay: 3,
+      maxDelay: 8,
+      likeProbability: 50,
+      maxComments: 80,
+      enableEthosFilter: true,
+      minEthosScore: 1200,
+      maxEthosScore: 2800,
+      enableWallchainFilter: false,
+      minWallchainScore: 50,
+      maxWallchainScore: 1000,
+      enableKaitoFilter: false,
+      minKaitoYaps: 0,
+      maxKaitoYaps: 0,
+      enableMoniFilter: false,
+      minMoniScore: 0,
+      maxMoniScore: 0,
+      reputationLogic: 'any',
+      reputationMissingPolicy: 'allow'
+    },
+    balanced: {
+      name: '⚖️ Збалансований',
+      ollamaModel: 'llama3.2',
+      language: 'uk',
+      autoSend: true,
+      autoLike: true,
+      verifiedOnly: false,
+      skipReplies: true,
+      minDelay: 7,
+      maxDelay: 15,
+      likeProbability: 50,
       maxComments: 40,
       enableEthosFilter: true,
       minEthosScore: 1400,
@@ -89,35 +221,8 @@ document.addEventListener('DOMContentLoaded', () => {
       reputationLogic: 'any',
       reputationMissingPolicy: 'allow'
     },
-    fast: {
-      name: 'Fast Engage',
-      ollamaModel: 'qwen2.5:0.5b',
-      language: 'en',
-      autoSend: true,
-      autoLike: true,
-      verifiedOnly: false,
-      skipReplies: false,
-      minDelay: 3,
-      maxDelay: 8,
-      likeProbability: 50,
-      maxComments: 60,
-      enableEthosFilter: true,
-      minEthosScore: 1200,
-      maxEthosScore: 2800,
-      enableWallchainFilter: false,
-      minWallchainScore: 50,
-      maxWallchainScore: 1000,
-      enableKaitoFilter: false,
-      minKaitoYaps: 0,
-      maxKaitoYaps: 0,
-      enableMoniFilter: false,
-      minMoniScore: 0,
-      maxMoniScore: 0,
-      reputationLogic: 'any',
-      reputationMissingPolicy: 'allow'
-    },
     open: {
-      name: 'Open',
+      name: '🌐 Відкритий',
       ollamaModel: 'llama3.2',
       language: 'en',
       autoSend: false,
@@ -147,7 +252,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Toggle reputation filter UI
   function setupRepFilterToggle(checkbox, filterId) {
+    if (!checkbox) return;
     const filter = document.getElementById(filterId);
+    if (!filter) return;
+    
     checkbox.addEventListener('change', () => {
       if (checkbox.checked) {
         filter.classList.add('active');
@@ -173,37 +281,37 @@ document.addEventListener('DOMContentLoaded', () => {
       const preset = presets[presetName];
       if (!preset) return;
 
-      // Apply preset
-      ollamaModelInput.value = preset.ollamaModel;
-      languageInput.value = preset.language;
-      autoSendInput.checked = preset.autoSend;
-      autoLikeInput.checked = preset.autoLike;
-      verifiedOnlyInput.checked = preset.verifiedOnly;
-      skipRepliesInput.checked = preset.skipReplies;
-      minDelayInput.value = preset.minDelay;
-      maxDelayInput.value = preset.maxDelay;
-      likeProbabilityInput.value = preset.likeProbability;
-      maxCommentsInput.value = preset.maxComments;
+      // Apply preset (with null checks)
+      if (ollamaModelInput) ollamaModelInput.value = preset.ollamaModel;
+      if (languageInput) languageInput.value = preset.language;
+      if (autoSendInput) autoSendInput.checked = preset.autoSend;
+      if (autoLikeInput) autoLikeInput.checked = preset.autoLike;
+      if (verifiedOnlyInput) verifiedOnlyInput.checked = preset.verifiedOnly;
+      if (skipRepliesInput) skipRepliesInput.checked = preset.skipReplies;
+      if (minDelayInput) minDelayInput.value = preset.minDelay;
+      if (maxDelayInput) maxDelayInput.value = preset.maxDelay;
+      if (likeProbabilityInput) likeProbabilityInput.value = preset.likeProbability;
+      if (maxCommentsInput) maxCommentsInput.value = preset.maxComments;
 
       // Reputation filters
-      enableEthosFilter.checked = preset.enableEthosFilter;
-      minEthosScore.value = preset.minEthosScore;
-      maxEthosScore.value = preset.maxEthosScore;
-      enableWallchainFilter.checked = preset.enableWallchainFilter;
-      minWallchainScore.value = preset.minWallchainScore;
-      maxWallchainScore.value = preset.maxWallchainScore;
-      enableKaitoFilter.checked = preset.enableKaitoFilter;
-      minKaitoYaps.value = preset.minKaitoYaps;
-      maxKaitoYaps.value = preset.maxKaitoYaps;
-      enableMoniFilter.checked = preset.enableMoniFilter;
-      minMoniScore.value = preset.minMoniScore;
-      maxMoniScore.value = preset.maxMoniScore;
-      reputationLogicInput.value = preset.reputationLogic;
-      reputationMissingPolicyInput.value = preset.reputationMissingPolicy;
+      if (enableEthosFilter) enableEthosFilter.checked = preset.enableEthosFilter;
+      if (minEthosScore) minEthosScore.value = preset.minEthosScore;
+      if (maxEthosScore) maxEthosScore.value = preset.maxEthosScore;
+      if (enableWallchainFilter) enableWallchainFilter.checked = preset.enableWallchainFilter;
+      if (minWallchainScore) minWallchainScore.value = preset.minWallchainScore;
+      if (maxWallchainScore) maxWallchainScore.value = preset.maxWallchainScore;
+      if (enableKaitoFilter) enableKaitoFilter.checked = preset.enableKaitoFilter;
+      if (minKaitoYaps) minKaitoYaps.value = preset.minKaitoYaps;
+      if (maxKaitoYaps) maxKaitoYaps.value = preset.maxKaitoYaps;
+      if (enableMoniFilter) enableMoniFilter.checked = preset.enableMoniFilter;
+      if (minMoniScore) minMoniScore.value = preset.minMoniScore;
+      if (maxMoniScore) maxMoniScore.value = preset.maxMoniScore;
+      if (reputationLogicInput) reputationLogicInput.value = preset.reputationLogic;
+      if (reputationMissingPolicyInput) reputationMissingPolicyInput.value = preset.reputationMissingPolicy;
 
       // Update UI
       [enableEthosFilter, enableWallchainFilter, enableKaitoFilter, enableMoniFilter].forEach(cb => {
-        cb.dispatchEvent(new Event('change'));
+        if (cb) cb.dispatchEvent(new Event('change'));
       });
 
       // Visual feedback
@@ -214,111 +322,169 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Load saved settings
   chrome.storage.sync.get([
-    'ollamaUrl', 'ollamaModel', 'geminiLanguage', 'autoSend', 'autoLike',
+    'ollamaUrl', 'ollamaModel', 'ollamaVisionModel', 'geminiLanguage', 'autoSend', 'autoLike',
     'verifiedOnly', 'skipReplies', 'minDelay', 'maxDelay', 'likeProbability',
-    'maxComments', 'myUsername',
+    'maxComments', 'myUsername', 'customPrompt', 'blacklistUsers', 'blacklistWords',
     'enableEthosFilter', 'minEthosScore', 'maxEthosScore',
     'enableWallchainFilter', 'minWallchainScore', 'maxWallchainScore',
     'enableKaitoFilter', 'minKaitoYaps', 'maxKaitoYaps',
     'enableMoniFilter', 'minMoniScore', 'maxMoniScore',
-    'reputationLogic', 'reputationMissingPolicy'
+    'reputationLogic', 'reputationMissingPolicy',
+    // Pro Mode settings
+    'proAutoMode', 'proMinDelay', 'proMaxDelay', 'proReplyProbability',
+    'proLikeProbability', 'proMaxReplies', 'proLanguage', 'proSmartScroll',
+    'proSessionBreaks', 'proReplyToMentions', 'proOnlyNewTweets', 'proMaxTweetAge'
   ], (data) => {
-    if (data.ollamaUrl) ollamaUrlInput.value = data.ollamaUrl;
-    if (data.ollamaModel) ollamaModelInput.value = data.ollamaModel;
-    if (data.geminiLanguage) languageInput.value = data.geminiLanguage;
-    if (data.autoSend !== undefined) autoSendInput.checked = data.autoSend;
-    if (data.autoLike !== undefined) autoLikeInput.checked = data.autoLike;
-    if (data.verifiedOnly !== undefined) verifiedOnlyInput.checked = data.verifiedOnly;
-    if (data.skipReplies !== undefined) skipRepliesInput.checked = data.skipReplies;
-    if (data.minDelay) minDelayInput.value = data.minDelay;
-    if (data.maxDelay) maxDelayInput.value = data.maxDelay;
-    if (data.likeProbability !== undefined) likeProbabilityInput.value = data.likeProbability;
-    if (data.maxComments !== undefined) maxCommentsInput.value = data.maxComments;
-    if (data.myUsername) myUsernameInput.value = data.myUsername;
+    if (data.ollamaUrl && ollamaUrlInput) ollamaUrlInput.value = data.ollamaUrl;
+    if (data.ollamaModel && ollamaModelInput) ollamaModelInput.value = data.ollamaModel;
+    if (data.ollamaVisionModel && ollamaVisionModelInput) ollamaVisionModelInput.value = data.ollamaVisionModel;
+    if (data.geminiLanguage && languageInput) languageInput.value = data.geminiLanguage;
+    if (data.customPrompt && customPromptInput) customPromptInput.value = data.customPrompt;
+    if (data.autoSend !== undefined && autoSendInput) autoSendInput.checked = data.autoSend;
+    if (data.autoLike !== undefined && autoLikeInput) autoLikeInput.checked = data.autoLike;
+    if (data.verifiedOnly !== undefined && verifiedOnlyInput) verifiedOnlyInput.checked = data.verifiedOnly;
+    if (data.skipReplies !== undefined && skipRepliesInput) skipRepliesInput.checked = data.skipReplies;
+    if (data.minDelay && minDelayInput) minDelayInput.value = data.minDelay;
+    if (data.maxDelay && maxDelayInput) maxDelayInput.value = data.maxDelay;
+    if (data.likeProbability !== undefined && likeProbabilityInput) likeProbabilityInput.value = data.likeProbability;
+    if (data.maxComments !== undefined && maxCommentsInput) maxCommentsInput.value = data.maxComments;
+    if (data.myUsername && myUsernameInput) myUsernameInput.value = data.myUsername;
+    if (data.blacklistUsers && blacklistUsersInput) blacklistUsersInput.value = data.blacklistUsers;
+    if (data.blacklistWords && blacklistWordsInput) blacklistWordsInput.value = data.blacklistWords;
 
     // Reputation filters
-    if (data.enableEthosFilter !== undefined) enableEthosFilter.checked = data.enableEthosFilter;
-    if (data.minEthosScore !== undefined) minEthosScore.value = data.minEthosScore;
-    if (data.maxEthosScore !== undefined) maxEthosScore.value = data.maxEthosScore;
-    if (data.enableWallchainFilter !== undefined) enableWallchainFilter.checked = data.enableWallchainFilter;
-    if (data.minWallchainScore !== undefined) minWallchainScore.value = data.minWallchainScore;
-    if (data.maxWallchainScore !== undefined) maxWallchainScore.value = data.maxWallchainScore;
-    if (data.enableKaitoFilter !== undefined) enableKaitoFilter.checked = data.enableKaitoFilter;
-    if (data.minKaitoYaps !== undefined) minKaitoYaps.value = data.minKaitoYaps;
-    if (data.maxKaitoYaps !== undefined) maxKaitoYaps.value = data.maxKaitoYaps;
-    if (data.enableMoniFilter !== undefined) enableMoniFilter.checked = data.enableMoniFilter;
-    if (data.minMoniScore !== undefined) minMoniScore.value = data.minMoniScore;
-    if (data.maxMoniScore !== undefined) maxMoniScore.value = data.maxMoniScore;
-    if (data.reputationLogic) reputationLogicInput.value = data.reputationLogic;
-    if (data.reputationMissingPolicy) reputationMissingPolicyInput.value = data.reputationMissingPolicy;
+    if (data.enableEthosFilter !== undefined && enableEthosFilter) enableEthosFilter.checked = data.enableEthosFilter;
+    if (data.minEthosScore !== undefined && minEthosScore) minEthosScore.value = data.minEthosScore;
+    if (data.maxEthosScore !== undefined && maxEthosScore) maxEthosScore.value = data.maxEthosScore;
+    if (data.enableWallchainFilter !== undefined && enableWallchainFilter) enableWallchainFilter.checked = data.enableWallchainFilter;
+    if (data.minWallchainScore !== undefined && minWallchainScore) minWallchainScore.value = data.minWallchainScore;
+    if (data.maxWallchainScore !== undefined && maxWallchainScore) maxWallchainScore.value = data.maxWallchainScore;
+    if (data.enableKaitoFilter !== undefined && enableKaitoFilter) enableKaitoFilter.checked = data.enableKaitoFilter;
+    if (data.minKaitoYaps !== undefined && minKaitoYaps) minKaitoYaps.value = data.minKaitoYaps;
+    if (data.maxKaitoYaps !== undefined && maxKaitoYaps) maxKaitoYaps.value = data.maxKaitoYaps;
+    if (data.enableMoniFilter !== undefined && enableMoniFilter) enableMoniFilter.checked = data.enableMoniFilter;
+    if (data.minMoniScore !== undefined && minMoniScore) minMoniScore.value = data.minMoniScore;
+    if (data.maxMoniScore !== undefined && maxMoniScore) maxMoniScore.value = data.maxMoniScore;
+    if (data.reputationLogic && reputationLogicInput) reputationLogicInput.value = data.reputationLogic;
+    if (data.reputationMissingPolicy && reputationMissingPolicyInput) reputationMissingPolicyInput.value = data.reputationMissingPolicy;
+
+    // Pro Mode settings
+    if (data.proAutoMode !== undefined && proAutoModeInput) proAutoModeInput.checked = data.proAutoMode;
+    if (data.proMinDelay !== undefined && proMinDelayInput) proMinDelayInput.value = data.proMinDelay;
+    if (data.proMaxDelay !== undefined && proMaxDelayInput) proMaxDelayInput.value = data.proMaxDelay;
+    if (data.proReplyProbability !== undefined && proReplyProbabilityInput) proReplyProbabilityInput.value = data.proReplyProbability;
+    if (data.proLikeProbability !== undefined && proLikeProbabilityInput) proLikeProbabilityInput.value = data.proLikeProbability;
+    if (data.proMaxReplies !== undefined && proMaxRepliesInput) proMaxRepliesInput.value = data.proMaxReplies;
+    if (data.proLanguage && proLanguageInput) proLanguageInput.value = data.proLanguage;
+    if (data.proSmartScroll !== undefined && proSmartScrollInput) proSmartScrollInput.checked = data.proSmartScroll;
+    if (data.proSessionBreaks !== undefined && proSessionBreaksInput) proSessionBreaksInput.checked = data.proSessionBreaks;
+    if (data.proReplyToMentions !== undefined && proReplyToMentionsInput) proReplyToMentionsInput.checked = data.proReplyToMentions;
+    if (data.proOnlyNewTweets !== undefined && proOnlyNewTweetsInput) proOnlyNewTweetsInput.checked = data.proOnlyNewTweets;
+    if (data.proMaxTweetAge !== undefined && proMaxTweetAgeInput) proMaxTweetAgeInput.value = data.proMaxTweetAge;
 
     // Update UI
     [enableEthosFilter, enableWallchainFilter, enableKaitoFilter, enableMoniFilter].forEach(cb => {
-      cb.dispatchEvent(new Event('change'));
+      if (cb) cb.dispatchEvent(new Event('change'));
     });
   });
-
-  // Check Ollama status on load
-  checkOllamaStatus();
-
-  // Check Ollama button
-  checkOllamaBtn.addEventListener('click', checkOllamaStatus);
 
   // Save settings
-  saveBtn.addEventListener('click', () => {
-    const settings = {
-      ollamaUrl: ollamaUrlInput.value.trim(),
-      ollamaModel: ollamaModelInput.value.trim(),
-      geminiLanguage: languageInput.value,
-      autoSend: autoSendInput.checked,
-      autoLike: autoLikeInput.checked,
-      verifiedOnly: verifiedOnlyInput.checked,
-      skipReplies: skipRepliesInput.checked,
-      minDelay: parseInt(minDelayInput.value) || 5,
-      maxDelay: parseInt(maxDelayInput.value) || 15,
-      likeProbability: parseInt(likeProbabilityInput.value) || 50,
-      maxComments: parseInt(maxCommentsInput.value) || 0,
-      myUsername: myUsernameInput.value.trim().replace('@', ''),
-      // Reputation filters
-      enableEthosFilter: enableEthosFilter.checked,
-      minEthosScore: parseInt(minEthosScore.value) || 0,
-      maxEthosScore: parseInt(maxEthosScore.value) || 0,
-      enableWallchainFilter: enableWallchainFilter.checked,
-      minWallchainScore: parseInt(minWallchainScore.value) || 0,
-      maxWallchainScore: parseInt(maxWallchainScore.value) || 0,
-      enableKaitoFilter: enableKaitoFilter.checked,
-      minKaitoYaps: parseInt(minKaitoYaps.value) || 0,
-      maxKaitoYaps: parseInt(maxKaitoYaps.value) || 0,
-      enableMoniFilter: enableMoniFilter.checked,
-      minMoniScore: parseInt(minMoniScore.value) || 0,
-      maxMoniScore: parseInt(maxMoniScore.value) || 0,
-      reputationLogic: reputationLogicInput.value,
-      reputationMissingPolicy: reputationMissingPolicyInput.value
-    };
+  if (saveBtn) {
+    saveBtn.addEventListener('click', () => {
+      // Validate inputs
+      const minDelay = minDelayInput ? parseInt(minDelayInput.value) || 5 : 5;
+      const maxDelay = maxDelayInput ? parseInt(maxDelayInput.value) || 15 : 15;
+      const likeProbability = likeProbabilityInput ? Math.max(0, Math.min(100, parseInt(likeProbabilityInput.value) || 50)) : 50;
+      const maxComments = maxCommentsInput ? Math.max(0, parseInt(maxCommentsInput.value) || 0) : 0;
+      
+      // Ensure maxDelay >= minDelay
+      if (maxDelay < minDelay) {
+        alert('Max delay must be greater than or equal to min delay');
+        return;
+      }
+      
+      const settings = {
+        ollamaUrl: ollamaUrlInput ? ollamaUrlInput.value.trim() : 'http://localhost:11434',
+        ollamaModel: ollamaModelInput ? ollamaModelInput.value.trim() : 'qwen2.5:0.5b',
+        ollamaVisionModel: ollamaVisionModelInput ? ollamaVisionModelInput.value.trim() : 'llava:7b',
+        geminiLanguage: languageInput ? languageInput.value : 'en',
+        customPrompt: customPromptInput ? customPromptInput.value.trim() : '',
+        autoSend: autoSendInput ? autoSendInput.checked : false,
+        autoLike: autoLikeInput ? autoLikeInput.checked : false,
+        verifiedOnly: verifiedOnlyInput ? verifiedOnlyInput.checked : false,
+        skipReplies: skipRepliesInput ? skipRepliesInput.checked : false,
+        minDelay: minDelay,
+        maxDelay: maxDelay,
+        likeProbability: likeProbability,
+        maxComments: maxComments,
+        myUsername: myUsernameInput ? myUsernameInput.value.trim().replace('@', '') : '',
+        blacklistUsers: blacklistUsersInput ? blacklistUsersInput.value.trim() : '',
+        blacklistWords: blacklistWordsInput ? blacklistWordsInput.value.trim() : '',
+        // Reputation filters
+        enableEthosFilter: enableEthosFilter ? enableEthosFilter.checked : false,
+        minEthosScore: minEthosScore ? Math.max(0, parseInt(minEthosScore.value) || 0) : 0,
+        maxEthosScore: maxEthosScore ? Math.max(0, parseInt(maxEthosScore.value) || 0) : 0,
+        enableWallchainFilter: enableWallchainFilter ? enableWallchainFilter.checked : false,
+        minWallchainScore: minWallchainScore ? Math.max(0, parseInt(minWallchainScore.value) || 0) : 0,
+        maxWallchainScore: maxWallchainScore ? Math.max(0, parseInt(maxWallchainScore.value) || 0) : 0,
+        enableKaitoFilter: enableKaitoFilter ? enableKaitoFilter.checked : false,
+        minKaitoYaps: minKaitoYaps ? Math.max(0, parseInt(minKaitoYaps.value) || 0) : 0,
+        maxKaitoYaps: maxKaitoYaps ? Math.max(0, parseInt(maxKaitoYaps.value) || 0) : 0,
+        enableMoniFilter: enableMoniFilter ? enableMoniFilter.checked : false,
+        minMoniScore: minMoniScore ? Math.max(0, parseInt(minMoniScore.value) || 0) : 0,
+        maxMoniScore: maxMoniScore ? Math.max(0, parseInt(maxMoniScore.value) || 0) : 0,
+        reputationLogic: reputationLogicInput ? reputationLogicInput.value : 'any',
+        reputationMissingPolicy: reputationMissingPolicyInput ? reputationMissingPolicyInput.value : 'skip',
+        // Pro Mode settings
+        proAutoMode: proAutoModeInput ? proAutoModeInput.checked : false,
+        proMinDelay: proMinDelayInput ? Math.max(5, parseInt(proMinDelayInput.value) || 15) : 15,
+        proMaxDelay: proMaxDelayInput ? Math.max(10, parseInt(proMaxDelayInput.value) || 45) : 45,
+        proReplyProbability: proReplyProbabilityInput ? Math.max(0, Math.min(100, parseInt(proReplyProbabilityInput.value) || 40)) : 40,
+        proLikeProbability: proLikeProbabilityInput ? Math.max(0, Math.min(100, parseInt(proLikeProbabilityInput.value) || 60)) : 60,
+        proMaxReplies: proMaxRepliesInput ? Math.max(0, parseInt(proMaxRepliesInput.value) || 0) : 0,
+        proLanguage: proLanguageInput ? proLanguageInput.value : 'en',
+        proSmartScroll: proSmartScrollInput ? proSmartScrollInput.checked : true,
+        proSessionBreaks: proSessionBreaksInput ? proSessionBreaksInput.checked : true,
+        proReplyToMentions: proReplyToMentionsInput ? proReplyToMentionsInput.checked : true,
+        proOnlyNewTweets: proOnlyNewTweetsInput ? proOnlyNewTweetsInput.checked : false,
+        proMaxTweetAge: proMaxTweetAgeInput ? Math.max(5, parseInt(proMaxTweetAgeInput.value) || 60) : 60
+      };
 
-    chrome.storage.sync.set(settings, () => {
-      saveBtn.textContent = '✅ Saved!';
-      saveBtn.style.background = '#00aa33';
-      setTimeout(() => {
-        saveBtn.textContent = '💾 Save Settings';
-        saveBtn.style.background = '';
-      }, 2000);
+      chrome.storage.sync.set(settings, () => {
+        saveBtn.textContent = '✅ Збережено!';
+        saveBtn.style.background = '#34d399';
+        setTimeout(() => {
+          saveBtn.textContent = '💾 Зберегти';
+          saveBtn.style.background = '';
+        }, 2000);
+      });
     });
-  });
+  }
 
+  // Check Ollama status function
   async function checkOllamaStatus() {
+    if (!ollamaStatusEl || !ollamaInfoEl || !ollamaUrlInput || !ollamaModelInput) {
+      console.warn('Ollama status elements not found');
+      return;
+    }
+    
     const statusDot = ollamaStatusEl.querySelector('.status-dot');
     const statusText = ollamaStatusEl.querySelector('span');
     
+    if (!statusDot || !statusText) {
+      console.warn('Status dot or text not found');
+      return;
+    }
+    
     statusDot.className = 'status-dot checking';
-    statusText.textContent = 'CHECKING...';
-    ollamaInfoEl.textContent = 'Connecting to Ollama...';
+    statusText.textContent = 'ПЕРЕВІРКА...';
+    ollamaInfoEl.textContent = 'Підключення до Ollama...';
     ollamaInfoEl.className = 'info';
 
     try {
       let url = ollamaUrlInput.value.trim();
       if (!url) {
-        throw new Error('No URL configured');
+        throw new Error('URL не налаштовано');
       }
       
       // Normalize URL
@@ -342,13 +508,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasModel = modelNames.some(n => n.includes(currentModel) || currentModel.includes(n));
         
         statusDot.className = 'status-dot';
-        statusText.textContent = hasModel ? 'ONLINE' : 'MODEL MISSING';
+        statusText.textContent = hasModel ? 'ОНЛАЙН' : 'МОДЕЛЬ НЕ ЗНАЙДЕНА';
         
         if (hasModel) {
-          ollamaInfoEl.innerHTML = `✅ Connected to Ollama<br>Models: ${models.length} available<br>Current: ${ollamaModelInput.value}`;
+          ollamaInfoEl.innerHTML = `✅ Підключено до Ollama<br>Моделей: ${models.length} доступно<br>Поточна: ${ollamaModelInput.value}`;
           ollamaInfoEl.className = 'info';
         } else {
-          ollamaInfoEl.innerHTML = `⚠️ Model "${ollamaModelInput.value}" not found<br>Available: ${modelNames.join(', ') || 'none'}<br>Run: ollama pull ${ollamaModelInput.value}`;
+          ollamaInfoEl.innerHTML = `⚠️ Модель "${ollamaModelInput.value}" не знайдена<br>Доступні: ${modelNames.join(', ') || 'немає'}<br>Команда: ollama pull ${ollamaModelInput.value}`;
           ollamaInfoEl.className = 'info error';
         }
       } else {
@@ -356,16 +522,22 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (error) {
       statusDot.className = 'status-dot offline';
-      statusText.textContent = 'OFFLINE';
+      statusText.textContent = 'ОФЛАЙН';
       ollamaInfoEl.className = 'info error';
       
       if (error.name === 'TimeoutError' || error.message.includes('timeout')) {
-        ollamaInfoEl.innerHTML = `❌ Connection timeout<br>Start Ollama:<br><code>set OLLAMA_ORIGINS=* && ollama serve</code>`;
+        ollamaInfoEl.innerHTML = `❌ Час очікування вичерпано<br>Запустіть Ollama:<br><code>set OLLAMA_ORIGINS=* && ollama serve</code>`;
       } else if (error.message.includes('Failed to fetch')) {
-        ollamaInfoEl.innerHTML = `❌ Cannot connect to Ollama<br>Start Ollama:<br><code>set OLLAMA_ORIGINS=* && ollama serve</code>`;
+        ollamaInfoEl.innerHTML = `❌ Не вдалося підключитися до Ollama<br>Запустіть Ollama:<br><code>set OLLAMA_ORIGINS=* && ollama serve</code>`;
       } else {
-        ollamaInfoEl.innerHTML = `❌ Error: ${error.message}`;
+        ollamaInfoEl.innerHTML = `❌ Помилка: ${error.message}`;
       }
     }
+  }
+
+  // Check Ollama status on load and setup button
+  if (checkOllamaBtn) {
+    checkOllamaStatus();
+    checkOllamaBtn.addEventListener('click', checkOllamaStatus);
   }
 });

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "X Gemini Commenter",
-  "version": "2.0.0",
-  "description": "AI-powered auto commenter for X.com with reputation filters (Ethos, Wallchain, Kaito, Moni)",
+  "version": "2.7.0",
+  "description": "Autonomous AI commenter - no emojis, no punctuation, 3-6 words",
   "permissions": [
     "storage",
     "activeTab",
@@ -11,17 +11,23 @@
   "host_permissions": [
     "https://x.com/*",
     "https://twitter.com/*",
+    "https://pro.x.com/*",
     "http://localhost:*/*",
     "http://127.0.0.1:*/*"
   ],
   "background": {
-    "service_worker": "background.js",
-    "type": "module"
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
       "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://pro.x.com/*"],
+      "js": ["pro-content.js"],
       "css": ["styles.css"],
       "run_at": "document_idle"
     }
