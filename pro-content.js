@@ -10,7 +10,7 @@ let proRepliesDB = null;
 
 async function initProRepliesDB() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('XProRepliesDB', 1);
+    const request = indexedDB.open('XProRepliesDB', 2); // Версія 2 - додано blockedUsers
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       proRepliesDB = request.result;
@@ -28,23 +28,43 @@ async function initProRepliesDB() {
         db.createObjectStore('stats', { keyPath: 'id' });
         console.log('📊 Created stats store');
       }
+      // НОВИЙ STORE: Чорний список заблокованих користувачів
+      if (!db.objectStoreNames.contains('blockedUsers')) {
+        const blockedStore = db.createObjectStore('blockedUsers', { keyPath: 'username' });
+        blockedStore.createIndex('timestamp', 'timestamp', { unique: false });
+        console.log('🚫 Created blockedUsers store');
+      }
     };
   });
 }
 
 async function hasRepliedToProTweet(tweetId) {
   if (!proRepliesDB) await initProRepliesDB();
+  if (!tweetId) return false;
+  
   return new Promise((resolve) => {
-    const tx = proRepliesDB.transaction('replies', 'readonly');
-    const store = tx.objectStore('replies');
-    const request = store.get(tweetId);
-    request.onsuccess = () => resolve(!!request.result);
-    request.onerror = () => resolve(false);
+    try {
+      const tx = proRepliesDB.transaction('replies', 'readonly');
+      const store = tx.objectStore('replies');
+      const request = store.get(tweetId);
+      request.onsuccess = () => {
+        const found = !!request.result;
+        if (found) {
+          console.log(`📦 DB CHECK: Tweet ${tweetId} WAS REPLIED (${request.result.timestamp})`);
+        }
+        resolve(found);
+      };
+      request.onerror = () => resolve(false);
+    } catch (e) {
+      console.error('DB check error:', e);
+      resolve(false);
+    }
   });
 }
 
 async function markProTweetAsReplied(tweetId, tweetAuthor, tweetText) {
   if (!proRepliesDB) await initProRepliesDB();
+  console.log(`💾💾💾 SAVING REPLY TO DB: tweetId=${tweetId}, author=@${tweetAuthor}`);
   return new Promise((resolve) => {
     const tx = proRepliesDB.transaction('replies', 'readwrite');
     const store = tx.objectStore('replies');
@@ -52,10 +72,16 @@ async function markProTweetAsReplied(tweetId, tweetAuthor, tweetText) {
       tweetId, 
       timestamp: Date.now(),
       author: tweetAuthor,
-      preview: tweetText.substring(0, 100)
+      preview: (tweetText || '').substring(0, 100)
     });
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => resolve(false);
+    tx.oncomplete = () => {
+      console.log(`✅✅✅ SAVED TO DB: ${tweetId} - will NEVER reply again!`);
+      resolve(true);
+    };
+    tx.onerror = (e) => {
+      console.error(`❌ FAILED TO SAVE TO DB:`, e);
+      resolve(false);
+    };
   });
 }
 
@@ -114,6 +140,106 @@ async function loadProStats() {
     };
     request.onerror = () => resolve({ replies: 0, likes: 0, reposts: 0 });
   });
+}
+
+// ==================== BLOCKED USERS (Чорний список) ====================
+// Користувачі які нас заблокували - ігноруємо їх пости
+
+async function addToBlockedList(username, reason = 'blocked_us') {
+  if (!proRepliesDB) await initProRepliesDB();
+  const cleanUsername = username.toLowerCase().replace('@', '');
+  
+  return new Promise((resolve) => {
+    try {
+      const tx = proRepliesDB.transaction('blockedUsers', 'readwrite');
+      const store = tx.objectStore('blockedUsers');
+      store.put({ 
+        username: cleanUsername, 
+        reason: reason,
+        timestamp: Date.now() 
+      });
+      tx.oncomplete = () => {
+        console.log(`🚫 Added @${cleanUsername} to blocked list (${reason})`);
+        resolve(true);
+      };
+      tx.onerror = () => resolve(false);
+    } catch (e) {
+      console.error('Error adding to blocked list:', e);
+      resolve(false);
+    }
+  });
+}
+
+async function isUserBlocked(username) {
+  if (!proRepliesDB) await initProRepliesDB();
+  if (!username) return false;
+  
+  const cleanUsername = username.toLowerCase().replace('@', '');
+  
+  return new Promise((resolve) => {
+    try {
+      const tx = proRepliesDB.transaction('blockedUsers', 'readonly');
+      const store = tx.objectStore('blockedUsers');
+      const request = store.get(cleanUsername);
+      request.onsuccess = () => {
+        const isBlocked = !!request.result;
+        if (isBlocked) {
+          console.log(`🚫 User @${cleanUsername} is in blocked list`);
+        }
+        resolve(isBlocked);
+      };
+      request.onerror = () => resolve(false);
+    } catch (e) {
+      resolve(false);
+    }
+  });
+}
+
+async function getBlockedUsers() {
+  if (!proRepliesDB) await initProRepliesDB();
+  
+  return new Promise((resolve) => {
+    try {
+      const tx = proRepliesDB.transaction('blockedUsers', 'readonly');
+      const store = tx.objectStore('blockedUsers');
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => resolve([]);
+    } catch (e) {
+      resolve([]);
+    }
+  });
+}
+
+// Функція для детекції повідомлення про блокування
+function detectBlockedMessage() {
+  // Шукаємо повідомлення про блокування в модальному вікні або на сторінці
+  const blockMessages = [
+    "You're blocked",
+    "Вас заблоковано",
+    "blocked you",
+    "заблокував вас",
+    "can't reply",
+    "не можете відповісти",
+    "cannot reply",
+    "This account owner limits who can reply",
+    "обмежує коло осіб"
+  ];
+  
+  const pageText = document.body.innerText || '';
+  const modal = document.querySelector('[role="dialog"]');
+  const modalText = modal?.innerText || '';
+  
+  const allText = (pageText + ' ' + modalText).toLowerCase();
+  
+  for (const msg of blockMessages) {
+    if (allText.includes(msg.toLowerCase())) {
+      console.log(`🚫 BLOCKED MESSAGE DETECTED: "${msg}"`);
+      return true;
+    }
+  }
+  
+  return false;
 }
 
 // Initialize DB
@@ -289,45 +415,78 @@ class ThreadManager {
     return this.processedTweets.has(tweetId);
   }
 
-  // Detect all scrollable columns on pro.x.com
-  // X Pro має кілька колонок (Home, Notifications, Messages, Lists, etc.)
+  // Detect all scrollable columns on pro.x.com (X Pro Decks)
+  // X Pro Decks має унікальну структуру з кількома колонками
   detectColumns() {
-    // Метод 1: Шукаємо колонки за data-testid
-    let columns = Array.from(document.querySelectorAll('[data-testid="primaryColumn"], [data-testid="DMDrawer"], section[role="region"]'));
+    const columns = new Set();
     
-    // Метод 2: Шукаємо scrollable div-и з твітами
-    if (columns.length === 0) {
-      columns = Array.from(document.querySelectorAll('div'))
-        .filter(div => {
-          const style = window.getComputedStyle(div);
-          const hasScroll = style.overflowY === 'auto' || style.overflowY === 'scroll';
-          const hasTweets = div.querySelector('article[data-testid="tweet"]');
-          const isVisible = div.offsetHeight > 200;
-          return hasScroll && hasTweets && isVisible;
-        });
-    }
+    // X PRO DECKS SPECIFIC: Шукаємо колонки по структурі decks
+    // Decks URL pattern: /i/decks/XXXXXXX
+    const isDecks = window.location.pathname.includes('/decks/');
     
-    // Метод 3: Шукаємо батьківські контейнери твітів
-    if (columns.length === 0) {
-      const tweets = document.querySelectorAll('article[data-testid="tweet"]');
-      const parentSections = new Set();
-      tweets.forEach(tweet => {
-        let parent = tweet.parentElement;
-        while (parent && parent !== document.body) {
-          const style = window.getComputedStyle(parent);
-          if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
-            parentSections.add(parent);
-            break;
-          }
-          parent = parent.parentElement;
+    if (isDecks) {
+      console.log('🎯 Detected X Pro Decks mode');
+      
+      // Метод 1: Шукаємо section з role="region" (колонки decks)
+      document.querySelectorAll('section[role="region"]').forEach(section => {
+        columns.add(section);
+      });
+      
+      // Метод 2: Шукаємо div з aria-label що містить "Column" або "Timeline"
+      document.querySelectorAll('[aria-label*="Column"], [aria-label*="Timeline"], [aria-label*="column"]').forEach(el => {
+        columns.add(el);
+      });
+      
+      // Метод 3: Шукаємо scrollable контейнери в decks
+      document.querySelectorAll('div[style*="overflow"], div[class*="column"], div[class*="Column"]').forEach(div => {
+        if (div.querySelector('article[data-testid="tweet"]')) {
+          columns.add(div);
         }
       });
-      columns = Array.from(parentSections);
     }
     
-    this.activeColumns = columns;
-    console.log(`🔍 Detected ${columns.length} scrollable columns`);
-    return columns;
+    // Метод 4: Універсальний - шукаємо будь-які scrollable контейнери з твітами
+    document.querySelectorAll('div').forEach(div => {
+      const style = window.getComputedStyle(div);
+      const hasOverflow = style.overflowY === 'auto' || style.overflowY === 'scroll' || 
+                          style.overflow === 'auto' || style.overflow === 'scroll';
+      const hasTweets = div.querySelector('article[data-testid="tweet"]');
+      const isLargeEnough = div.offsetHeight > 100 && div.offsetWidth > 150;
+      
+      if (hasOverflow && hasTweets && isLargeEnough) {
+        columns.add(div);
+      }
+    });
+    
+    // Метод 5: Знаходимо найближчий scrollable батьківський елемент для кожного твіта
+    document.querySelectorAll('article[data-testid="tweet"]').forEach(tweet => {
+      let parent = tweet.parentElement;
+      let depth = 0;
+      while (parent && parent !== document.body && depth < 20) {
+        const style = window.getComputedStyle(parent);
+        const hasOverflow = style.overflowY === 'auto' || style.overflowY === 'scroll';
+        const isScrollable = parent.scrollHeight > parent.clientHeight;
+        
+        if (hasOverflow || isScrollable) {
+          columns.add(parent);
+          break; // Знайшли найближчий scrollable - зупиняємось
+        }
+        parent = parent.parentElement;
+        depth++;
+      }
+    });
+    
+    this.activeColumns = Array.from(columns);
+    console.log(`🔍 Detected ${this.activeColumns.length} scrollable columns/decks`);
+    
+    // Логуємо деталі колонок
+    this.activeColumns.forEach((col, i) => {
+      const tweets = col.querySelectorAll('article[data-testid="tweet"]').length;
+      const label = col.getAttribute('aria-label') || col.className?.substring(0, 30) || 'unknown';
+      console.log(`  Column ${i + 1}: ${tweets} tweets, label: ${label}`);
+    });
+    
+    return this.activeColumns;
   }
 
   // Знайти scrollable контейнер для конкретного елемента
@@ -345,29 +504,36 @@ class ThreadManager {
 
   // Скролити ВВЕРХ всі колонки (щоб бачити найновіші твіти)
   async scrollAllColumnsToTop() {
-    if (this.activeColumns.length === 0) {
-      this.detectColumns();
-    }
+    // Перевиявляємо колонки перед скролом
+    this.detectColumns();
     
     console.log(`⬆️ Scrolling ${this.activeColumns.length} columns to TOP`);
     
+    // Скролимо кожну колонку вверх
     for (const column of this.activeColumns) {
-      // Скролимо кожну колонку вверх
-      column.scrollTo({ top: 0, behavior: 'smooth' });
+      try {
+        column.scrollTop = 0;
+        column.scrollTo({ top: 0, behavior: 'instant' });
+      } catch (e) {
+        // Ігноруємо помилки
+      }
     }
     
     // Також скролимо головне вікно вверх
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     
-    await antiDetect.wait(500);
+    await antiDetect.wait(300);
     return true;
   }
 
   // Скролити конкретну колонку вверх
   async scrollColumnToTop(column) {
     if (!column) return false;
-    column.scrollTo({ top: 0, behavior: 'smooth' });
-    await antiDetect.wait(300);
+    column.scrollTop = 0;
+    column.scrollTo({ top: 0, behavior: 'instant' });
+    await antiDetect.wait(200);
     return true;
   }
 
@@ -392,6 +558,119 @@ class ThreadManager {
     await antiDetect.wait(antiDetect.humanDelay(1000, 0.4));
     console.log('📍 Switched to random column');
     return true;
+  }
+
+  // ==================== ФАНТОМНІ ДІЇ ====================
+  // Імітація людської поведінки - періодичний скрол для оновлення стрічки
+  
+  async performPhantomAction() {
+    const actions = [
+      'refreshScroll',      // Скрол вверх-вниз-вверх для оновлення
+      'peekDown',           // Глянути вниз і повернутись
+      'columnSwitch',       // Перейти на іншу колонку
+      'microScroll',        // Мікро-скрол туди-сюди
+    ];
+    
+    const action = actions[Math.floor(Math.random() * actions.length)];
+    console.log(`👻 Phantom action: ${action}`);
+    
+    switch (action) {
+      case 'refreshScroll':
+        await this.phantomRefreshScroll();
+        break;
+      case 'peekDown':
+        await this.phantomPeekDown();
+        break;
+      case 'columnSwitch':
+        await this.phantomColumnSwitch();
+        break;
+      case 'microScroll':
+        await this.phantomMicroScroll();
+        break;
+    }
+    
+    return action;
+  }
+  
+  // Скрол вверх-вниз-вверх для оновлення стрічки (нові пости з'являються зверху)
+  async phantomRefreshScroll() {
+    const column = this.getRandomColumn();
+    if (!column) return;
+    
+    console.log('👻 Refresh scroll: ⬆️ → ⬇️ → ⬆️');
+    
+    // 1. Спочатку трішки вниз (щоб "загрузити" нові)
+    const currentScroll = column.scrollTop;
+    column.scrollTo({ top: currentScroll + 300, behavior: 'smooth' });
+    await antiDetect.wait(antiDetect.humanDelay(800, 0.3));
+    
+    // 2. Ще трішки вниз
+    column.scrollTo({ top: currentScroll + 600, behavior: 'smooth' });
+    await antiDetect.wait(antiDetect.humanDelay(600, 0.3));
+    
+    // 3. Назад вгору - щоб побачити нові пости
+    column.scrollTo({ top: 0, behavior: 'smooth' });
+    await antiDetect.wait(antiDetect.humanDelay(500, 0.2));
+    
+    console.log('👻 Refresh complete - new posts should appear at top');
+  }
+  
+  // Глянути вниз (ніби читаємо) і повернутись
+  async phantomPeekDown() {
+    const column = this.getRandomColumn();
+    if (!column) return;
+    
+    console.log('👻 Peek down: looking at older posts...');
+    
+    const currentScroll = column.scrollTop;
+    const peekDistance = 400 + Math.random() * 400; // 400-800px
+    
+    // Скрол вниз
+    column.scrollTo({ top: currentScroll + peekDistance, behavior: 'smooth' });
+    await antiDetect.wait(antiDetect.humanDelay(1500, 0.4)); // "Читаємо"
+    
+    // Повертаємось
+    column.scrollTo({ top: currentScroll, behavior: 'smooth' });
+    await antiDetect.wait(antiDetect.humanDelay(400, 0.2));
+  }
+  
+  // Переключитись на іншу колонку і назад
+  async phantomColumnSwitch() {
+    if (this.activeColumns.length < 2) return;
+    
+    console.log('👻 Column switch: checking other column...');
+    
+    const currentColumn = this.activeColumns[0];
+    const otherColumn = this.activeColumns[Math.floor(Math.random() * (this.activeColumns.length - 1)) + 1];
+    
+    // Фокус на іншу колонку
+    otherColumn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    await antiDetect.wait(antiDetect.humanDelay(2000, 0.5)); // "Дивимось"
+    
+    // Повертаємось
+    currentColumn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    await antiDetect.wait(antiDetect.humanDelay(500, 0.2));
+  }
+  
+  // Мікро-скрол - невеликі рухи туди-сюди
+  async phantomMicroScroll() {
+    const column = this.getRandomColumn();
+    if (!column) return;
+    
+    console.log('👻 Micro scroll: small movements...');
+    
+    const currentScroll = column.scrollTop;
+    
+    // Кілька мікро-рухів
+    for (let i = 0; i < 3; i++) {
+      const delta = (Math.random() - 0.5) * 150; // -75 to +75px
+      column.scrollTo({ top: Math.max(0, currentScroll + delta), behavior: 'smooth' });
+      await antiDetect.wait(antiDetect.humanDelay(300, 0.3));
+    }
+    
+    // Повернутись на початок
+    column.scrollTo({ top: 0, behavior: 'smooth' });
+    await antiDetect.wait(antiDetect.humanDelay(200, 0.2));
   }
 
   // Get thread statistics
@@ -447,26 +726,43 @@ class EngagementEngine {
     console.log('💾 Saved stats to DB:', stats);
   }
 
-  // Find tweets in current view - X Pro: з усіх колонок, сортовані зверху вниз
+  // Find ALL tweets on page - X Pro DECKS: знаходимо ВСІ твіти з УСІХ колонок
   findVisibleTweets() {
+    // Знаходимо ВСІ твіти на сторінці
     const allTweets = Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
     
-    // Фільтруємо тільки видимі твіти
+    // Фільтруємо тільки видимі твіти (в viewport або близько)
     const visibleTweets = allTweets.filter(tweet => {
       const rect = tweet.getBoundingClientRect();
-      // Твіт видимий якщо він хоча б частково в viewport
-      return rect.top < window.innerHeight && rect.bottom > 0;
+      // Твіт вважається "видимим" якщо він в межах екрану + буфер
+      const buffer = 500; // Піксели буферу
+      return rect.bottom > -buffer && 
+             rect.top < window.innerHeight + buffer &&
+             rect.right > 0 && 
+             rect.left < window.innerWidth;
     });
     
-    // Сортуємо по вертикальній позиції (зверху вниз) - найновіші зверху
+    // Сортуємо по позиції: спочатку ліві колонки, потім по вертикалі
     visibleTweets.sort((a, b) => {
       const rectA = a.getBoundingClientRect();
       const rectB = b.getBoundingClientRect();
+      
+      // Групуємо по колонках (по горизонталі)
+      const colDiff = Math.floor(rectA.left / 300) - Math.floor(rectB.left / 300);
+      if (colDiff !== 0) return colDiff;
+      
+      // В межах колонки - по вертикалі (зверху вниз = найновіші)
       return rectA.top - rectB.top;
     });
     
-    console.log(`📋 Found ${visibleTweets.length} visible tweets (sorted top to bottom)`);
+    console.log(`📋 Found ${visibleTweets.length} visible tweets (${allTweets.length} total on page)`);
     return visibleTweets;
+  }
+  
+  // Find tweets in specific column
+  findTweetsInColumn(column) {
+    if (!column) return [];
+    return Array.from(column.querySelectorAll('article[data-testid="tweet"]'));
   }
 
   // Extract tweet data
@@ -550,9 +846,54 @@ class EngagementEngine {
     }
     
     // Check if this tweet is already LIKED (means we already processed it)
-    const likeBtn = tweetElement.querySelector('[data-testid="like"]');
+    // ВАЖЛИВО: Лайкнутий пост = вже оброблений, ЗАВЖДИ скіпаємо!
+    let isAlreadyLiked = false;
+    
+    // Метод 1: Шукаємо кнопку unlike (найнадійніший)
     const unlikeBtn = tweetElement.querySelector('[data-testid="unlike"]');
-    const isAlreadyLiked = !!unlikeBtn || (likeBtn && likeBtn.getAttribute('aria-label')?.toLowerCase().includes('unlike'));
+    if (unlikeBtn) {
+      isAlreadyLiked = true;
+    }
+    
+    // Метод 2: Перевіряємо aria-label кнопки like
+    if (!isAlreadyLiked) {
+      const likeBtn = tweetElement.querySelector('[data-testid="like"]');
+      if (likeBtn) {
+        const ariaLabel = (likeBtn.getAttribute('aria-label') || '').toLowerCase();
+        // Якщо aria-label містить "unlike" або "liked" - пост вже лайкнутий
+        if (ariaLabel.includes('unlike') || ariaLabel.includes('liked') || ariaLabel.includes('undo')) {
+          isAlreadyLiked = true;
+        }
+      }
+    }
+    
+    // Метод 3: Перевіряємо колір/стиль кнопки (червоний = лайкнуто)
+    if (!isAlreadyLiked) {
+      const heartIcon = tweetElement.querySelector('[data-testid="like"] svg, [data-testid="unlike"] svg');
+      if (heartIcon) {
+        const style = window.getComputedStyle(heartIcon);
+        const color = style.color || style.fill;
+        // Червоний/рожевий колір означає лайкнуто
+        if (color.includes('249') || color.includes('224') || color.includes('rose') || color.includes('red') || color.includes('pink')) {
+          isAlreadyLiked = true;
+        }
+      }
+    }
+    
+    // Метод 4: Перевіряємо data-testid батьківського елемента
+    if (!isAlreadyLiked) {
+      const actionBar = tweetElement.querySelector('[role="group"]');
+      if (actionBar) {
+        const unlikeInGroup = actionBar.querySelector('[data-testid="unlike"]');
+        if (unlikeInGroup) {
+          isAlreadyLiked = true;
+        }
+      }
+    }
+    
+    if (isAlreadyLiked) {
+      console.log(`🔴 Tweet from @${author} is ALREADY LIKED - will skip`);
+    }
     
     // Check if author is VERIFIED (blue checkmark)
     const userNameArea = tweetElement.querySelector('[data-testid="User-Name"]');
@@ -731,7 +1072,7 @@ class EngagementEngine {
     }
   }
 
-  // Post reply with human-like typing (using content.js approach)
+  // Post reply with human-like typing - ПОВНІСТЮ ПЕРЕРОБЛЕНO ДЛЯ X PRO DECKS
   async postReply(tweetElement, replyText, myUsername) {
     console.log('💬 Posting reply:', replyText.substring(0, 50) + '...');
     
@@ -741,49 +1082,125 @@ class EngagementEngine {
       return false;
     }
     
-    // Click reply button
+    let editor = null;
+    
+    // Знаходимо кнопку reply в твіті
     const replyBtn = tweetElement.querySelector('[data-testid="reply"]');
     if (!replyBtn) {
-      console.warn('⚠️ Reply button not found');
+      console.warn('⚠️ Reply button not found in tweet');
       return false;
     }
-
+    
+    // Скролимо твіт в центр екрану для кращої видимості
+    tweetElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    await antiDetect.wait(500);
+    
+    // Клікаємо на кнопку reply
+    console.log('🖱️ Clicking reply button...');
     await antiDetect.thinkingPause();
+    
+    // Пробуємо різні способи кліку
     replyBtn.click();
-    await antiDetect.wait(antiDetect.humanDelay(2000, 0.4));
-
-    // Wait for editor with multiple strategies
-    let editor = null;
-    let attempts = 0;
-    while (!editor && attempts < 40) {
-      // Try multiple selectors
+    
+    // Чекаємо появи модального вікна/редактора
+    await antiDetect.wait(2000);
+    
+    // Шукаємо редактор з агресивною стратегією
+    for (let attempt = 0; attempt < 50; attempt++) {
+      // Спосіб 1: Стандартні селектори Twitter
       editor = document.querySelector('[data-testid="tweetTextarea_0"]') ||
                document.querySelector('[data-testid="tweetTextarea_1"]') ||
-               document.querySelector('[contenteditable="true"][role="textbox"]') ||
-               document.querySelector('.DraftEditor-editorContainer [contenteditable="true"]') ||
-               document.querySelector('[aria-label*="Post"][contenteditable="true"]') ||
-               document.querySelector('[aria-label*="Reply"][contenteditable="true"]') ||
-               document.querySelector('div[contenteditable="true"][data-text="true"]');
+               document.querySelector('[data-testid="tweetTextarea_0RichTextInputContainer"] [contenteditable="true"]');
       
-      // Additional check for visible and interactable
-      if (editor && editor.offsetParent !== null && !editor.disabled) {
+      if (editor && editor.offsetParent !== null) {
+        console.log('✓ Found editor via tweetTextarea selector');
         break;
-      } else {
-        editor = null;
       }
       
-      await antiDetect.wait(250);
-      attempts++;
+      // Спосіб 2: Модальне вікно
+      const modal = document.querySelector('[role="dialog"]') || 
+                   document.querySelector('[aria-modal="true"]') ||
+                   document.querySelector('[data-testid="twcModals"]');
+      if (modal) {
+        editor = modal.querySelector('[contenteditable="true"]') ||
+                modal.querySelector('[data-testid*="tweetTextarea"]') ||
+                modal.querySelector('.public-DraftEditor-content') ||
+                modal.querySelector('.DraftEditor-editorContainer [contenteditable="true"]');
+        if (editor && editor.offsetParent !== null) {
+          console.log('✓ Found editor in modal');
+          break;
+        }
+      }
+      
+      // Спосіб 3: Будь-який видимий contenteditable біля твіта
+      const allEditors = document.querySelectorAll('[contenteditable="true"]');
+      for (const ed of allEditors) {
+        const rect = ed.getBoundingClientRect();
+        const isVisible = rect.width > 100 && rect.height > 30 && ed.offsetParent !== null;
+        const isDraft = ed.classList.contains('public-DraftEditor-content') || 
+                       ed.closest('.DraftEditor-root') ||
+                       ed.getAttribute('data-testid')?.includes('tweetTextarea') ||
+                       ed.getAttribute('role') === 'textbox';
+        
+        if (isVisible && isDraft) {
+          editor = ed;
+          console.log('✓ Found visible draft editor');
+          break;
+        }
+      }
+      
+      if (editor) break;
+      
+      // Спосіб 4: Шукаємо за класами Draft.js
+      editor = document.querySelector('.public-DraftEditor-content[contenteditable="true"]') ||
+               document.querySelector('.DraftEditor-editorContainer [contenteditable="true"]') ||
+               document.querySelector('[data-contents="true"][contenteditable="true"]');
+      
+      if (editor && editor.offsetParent !== null) {
+        console.log('✓ Found editor via Draft.js classes');
+        break;
+      }
+      
+      editor = null;
+      await antiDetect.wait(150);
+      
+      // Кожні 10 спроб пробуємо знову кликнути reply
+      if (attempt > 0 && attempt % 10 === 0) {
+        console.log(`🔄 Attempt ${attempt}: Re-clicking reply button...`);
+        replyBtn.click();
+        await antiDetect.wait(1000);
+      }
     }
 
     if (!editor) {
-      console.warn('⚠️ Reply editor not found after', attempts, 'attempts');
-      console.log('Available textboxes:', document.querySelectorAll('[contenteditable="true"]').length);
+      console.warn('⚠️ Reply editor not found after 50 attempts');
+      
+      // ПЕРЕВІРКА НА БЛОКУВАННЯ: якщо редактор не знайдено - можливо нас заблокували
+      const tweetData = this.extractTweetData(tweetElement);
+      if (detectBlockedMessage()) {
+        console.log(`🚫🚫🚫 USER @${tweetData.author} HAS BLOCKED US!`);
+        await addToBlockedList(tweetData.author, 'blocked_us');
+        this.closeModal();
+        return { success: false, blocked: true, author: tweetData.author };
+      }
+      
+      // Debug info
+      const allCE = document.querySelectorAll('[contenteditable="true"]');
+      console.log(`📋 Total contenteditable elements: ${allCE.length}`);
+      allCE.forEach((el, i) => {
+        const rect = el.getBoundingClientRect();
+        console.log(`  ${i}: size=${Math.round(rect.width)}x${Math.round(rect.height)}, visible=${el.offsetParent !== null}, class=${(el.className || '').substring(0, 40)}`);
+      });
+      
       this.closeModal();
       return false;
     }
     
-    console.log('✓ Found reply editor:', editor.getAttribute('data-testid') || editor.className);
+    console.log('✓ Found reply editor');
+
+    // Focus and insert text
+    editor.focus();
+    await antiDetect.wait(300);
 
     // Insert text using content.js method
     this.insertTextIntoEditor(editor, replyText);
@@ -918,40 +1335,81 @@ class EngagementEngine {
       }
     }, 300);
   }
-  // Find send button (same as content.js)
+  // Find send button (improved for X Pro)
   findSendButton() {
     // Strategy 1: By data-testid (most reliable)
     let btn = document.querySelector('[data-testid="tweetButton"]') || 
-              document.querySelector('[data-testid="tweetButtonInline"]');
-    if (btn && !btn.disabled && btn.offsetParent !== null) return btn;
-    
-    // Strategy 2: By aria-label (language-specific)
-    const ariaLabels = ['Post', 'Reply', 'Опублікувати', 'Відповісти', 'Responder', 'Publier'];
-    for (const label of ariaLabels) {
-      btn = document.querySelector(`button[aria-label="${label}"]`);
-      if (btn && !btn.disabled && btn.offsetParent !== null) return btn;
+              document.querySelector('[data-testid="tweetButtonInline"]') ||
+              document.querySelector('[data-testid="sendDMButton"]');
+    if (btn && !btn.disabled && btn.offsetParent !== null) {
+      console.log('✓ Found send button by data-testid');
+      return btn;
     }
     
-    // Strategy 3: Inside modal dialog
-    const modal = document.querySelector('[role="dialog"]');
+    // Strategy 2: Inside modal dialog (X Pro often uses modals)
+    const modal = document.querySelector('[role="dialog"]') || 
+                  document.querySelector('[aria-modal="true"]') ||
+                  document.querySelector('[data-testid="twcModals"]');
     if (modal) {
+      // Look for tweetButton inside modal first
+      btn = modal.querySelector('[data-testid="tweetButton"]') ||
+            modal.querySelector('[data-testid="tweetButtonInline"]');
+      if (btn && !btn.disabled && btn.offsetParent !== null) {
+        console.log('✓ Found send button in modal by data-testid');
+        return btn;
+      }
+      
+      // Fallback to text search in modal
       const buttons = Array.from(modal.querySelectorAll('button'));
       for (const b of buttons) {
         const text = (b.innerText || '').toLowerCase();
-        if ((text.includes('reply') || text.includes('post') || text.includes('відповісти') || text.includes('опублікувати')) &&
+        const ariaLabel = (b.getAttribute('aria-label') || '').toLowerCase();
+        if ((text.includes('reply') || text.includes('post') || text === 'reply' || text === 'post' ||
+             text.includes('відповісти') || text.includes('опублікувати') ||
+             ariaLabel.includes('reply') || ariaLabel.includes('post')) &&
             !b.disabled && b.offsetParent !== null) {
+          console.log('✓ Found send button in modal by text:', text || ariaLabel);
           return b;
         }
       }
     }
     
-    // Strategy 4: By Twitter blue color
+    // Strategy 3: By aria-label (language-specific)
+    const ariaLabels = ['Post', 'Reply', 'post', 'reply', 'Опублікувати', 'Відповісти', 'Responder', 'Publier', 'Post reply', 'Send'];
+    for (const label of ariaLabels) {
+      btn = document.querySelector(`button[aria-label="${label}"]`);
+      if (btn && !btn.disabled && btn.offsetParent !== null) {
+        console.log('✓ Found send button by aria-label:', label);
+        return btn;
+      }
+    }
+    
+    // Strategy 4: By Twitter blue color (rgb(29, 155, 240))
     const allButtons = document.querySelectorAll('button');
     for (const b of allButtons) {
       if (b.disabled || b.offsetParent === null) continue;
       const style = window.getComputedStyle(b);
       const bg = style.backgroundColor;
-      if (bg.includes('29') && bg.includes('155') && bg.includes('240')) {
+      // Twitter blue: rgb(29, 155, 240)
+      if ((bg.includes('29') && bg.includes('155') && bg.includes('240')) ||
+          (bg.includes('26') && bg.includes('145') && bg.includes('218'))) {
+        // Verify it's in a compose area
+        const isInCompose = b.closest('[data-testid*="tweet"]') || 
+                           b.closest('[role="dialog"]') ||
+                           b.closest('.DraftEditor-root');
+        if (isInCompose) {
+          console.log('✓ Found send button by blue color');
+          return b;
+        }
+      }
+    }
+    
+    // Strategy 5: Any visible button with "Reply" or "Post" text
+    for (const b of allButtons) {
+      if (b.disabled || b.offsetParent === null) continue;
+      const text = (b.innerText || '').trim().toLowerCase();
+      if (text === 'reply' || text === 'post' || text === 'відповісти' || text === 'опублікувати') {
+        console.log('✓ Found send button by exact text match:', text);
         return b;
       }
     }
@@ -1038,6 +1496,39 @@ class AutonomousPilot {
     this.isRunning = false;
     this.settings = {};
     this.panel = null;
+    
+    // ВАЖЛИВО: Слухаємо зміни налаштувань в реальному часі
+    this.setupSettingsListener();
+  }
+  
+  // Слухач змін налаштувань - оновлює налаштування коли користувач їх змінює
+  setupSettingsListener() {
+    if (chrome?.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === 'sync') {
+          console.log('🔄 Settings changed, updating...');
+          
+          // Оновлюємо тільки ті налаштування що змінились
+          for (const [key, { newValue }] of Object.entries(changes)) {
+            if (key.startsWith('pro') || key === 'skipReplies' || key === 'verifiedOnly' || key === 'myUsername') {
+              this.settings[key] = newValue;
+              console.log(`  ✅ ${key} = ${newValue}`);
+            }
+          }
+          
+          // Оновлюємо статус панелі
+          this.updateStatus('⚙️ SETTINGS UPDATED');
+          setTimeout(() => {
+            if (this.isRunning) {
+              this.updateStatus('🚀 RUNNING...');
+            } else {
+              this.updateStatus('READY');
+            }
+          }, 2000);
+        }
+      });
+      console.log('👂 Settings change listener active');
+    }
   }
 
   // Initialize pilot
@@ -1101,6 +1592,17 @@ class AutonomousPilot {
           this.settings.proMaxTweetAge = this.settings.proMaxTweetAge || 60; // minutes
           this.settings.skipReplies = this.settings.skipReplies !== false; // default: skip replies
           this.settings.verifiedOnly = this.settings.verifiedOnly || false;
+          
+          // Логуємо завантажені налаштування
+          console.log('📊 Loaded X Pro settings:');
+          console.log(`  • proMinDelay: ${this.settings.proMinDelay}s`);
+          console.log(`  • proMaxDelay: ${this.settings.proMaxDelay}s`);
+          console.log(`  • proReplyProbability: ${this.settings.proReplyProbability}%`);
+          console.log(`  • proLikeProbability: ${this.settings.proLikeProbability}%`);
+          console.log(`  • proLanguage: ${this.settings.proLanguage}`);
+          console.log(`  • skipReplies: ${this.settings.skipReplies}`);
+          console.log(`  • verifiedOnly: ${this.settings.verifiedOnly}`);
+          
           resolve();
         });
       } catch (error) {
@@ -1589,17 +2091,38 @@ class AutonomousPilot {
     console.log('🛑 X Pro Autopilot stopped');
   }
 
-  // Main autonomous loop - X Pro: нові пости зверху, скролимо колонки вверх
+  // Main autonomous loop - X Pro: АГРЕСИВНИЙ РЕЖИМ - постійно вверх, всі твіти
   async mainLoop() {
     // Initial column detection and scroll to top
     threadManager.detectColumns();
     await threadManager.scrollAllColumnsToTop();
     
     let iterationCount = 0;
+    let tweetsProcessedThisSession = 0;
+    let lastPhantomAction = Date.now();
+    const phantomInterval = 45000 + Math.random() * 60000; // 45-105 сек між фантомними діями
     
     while (this.isRunning) {
       try {
         iterationCount++;
+        
+        // 👻 ФАНТОМНІ ДІЇ - час від часу для імітації людини
+        const timeSincePhantom = Date.now() - lastPhantomAction;
+        if (timeSincePhantom > phantomInterval) {
+          this.updateStatus('👻 PHANTOM ACTION...');
+          const action = await threadManager.performPhantomAction();
+          lastPhantomAction = Date.now();
+          await antiDetect.wait(antiDetect.humanDelay(1500, 0.3));
+        }
+        
+        // КОЖНУ ітерацію скролимо ВСІ колонки вверх - нові пости завжди зверху!
+        this.updateStatus('⬆️ SCROLL TO TOP...');
+        await threadManager.scrollAllColumnsToTop();
+        
+        // Перевиявляємо колонки кожні 3 ітерації
+        if (iterationCount % 3 === 0) {
+          threadManager.detectColumns();
+        }
         
         // Check session breaks
         if (this.settings.proSessionBreaks) {
@@ -1614,23 +2137,16 @@ class AutonomousPilot {
         // Activity timing adjustment
         const timingMultiplier = antiDetect.getEngagementTiming();
         
-        // Кожні 5 ітерацій скролимо ВСІ колонки вверх (оновити найновіші твіти)
-        if (iterationCount % 5 === 0) {
-          this.updateStatus('⬆️ SCROLLING TO TOP...');
-          await threadManager.scrollAllColumnsToTop();
-          threadManager.detectColumns(); // Перевиявити колонки
-          await antiDetect.wait(1000);
-        }
+        // Process ALL tweets on page (not just one)
+        const processed = await this.processAllTweetsOnPage();
+        tweetsProcessedThisSession += processed;
         
-        // Process first (newest) tweet - X Pro shows newest at top
-        await this.processCurrentPage();
-        
-        // Variable delay between iterations
+        // Variable delay between iterations (shorter for more activity)
         const baseDelay = (this.settings.proMinDelay + Math.random() * 
                           (this.settings.proMaxDelay - this.settings.proMinDelay)) * 1000;
-        const adjustedDelay = baseDelay * timingMultiplier;
+        const adjustedDelay = Math.max(baseDelay * timingMultiplier * 0.5, 2000); // Мінімум 2 сек
         
-        this.updateStatus(`⏳ WAITING... (${this.activeColumns?.length || threadManager.activeColumns.length} columns)`);
+        this.updateStatus(`⏳ WAITING... (${threadManager.activeColumns.length} cols, ${tweetsProcessedThisSession} processed)`);
         await antiDetect.wait(adjustedDelay);
 
         this.updateStats();
@@ -1643,25 +2159,50 @@ class AutonomousPilot {
     }
   }
 
-  // Process tweets on current page - X Pro: беремо перший (найновіший) твіт зверху
-  async processCurrentPage() {
+  // Process ONE tweet at a time - щоб уникнути багів при паралельній обробці
+  async processAllTweetsOnPage() {
     const tweets = engagement.findVisibleTweets();
     
     if (tweets.length === 0) {
-      this.updateStatus('👀 NO TWEETS VISIBLE');
-      return;
+      this.updateStatus('👀 NO TWEETS FOUND');
+      return 0;
     }
 
-    this.updateStatus(`🔍 FOUND ${tweets.length} TWEETS`);
+    this.updateStatus(`🔍 FOUND ${tweets.length} TWEETS - PROCESSING ONE AT A TIME`);
     
-    // X Pro: НЕ перемішуємо! Беремо твіти по порядку зверху вниз (найновіші зверху)
-    // Обробляємо тільки перший необроблений твіт за раз
+    let processedCount = 0;
+    
+    // ВАЖЛИВО: Обробляємо ТІЛЬКИ 1 твіт за ітерацію щоб уникнути багів
     for (const tweet of tweets) {
       if (!this.isRunning) break;
+      if (processedCount >= 1) break; // ТІЛЬКИ 1 ТВІТ!
 
       const data = engagement.extractTweetData(tweet);
       
-      if (!data.tweetId || threadManager.isProcessed(data.tweetId)) {
+      // Базова перевірка ID
+      if (!data.tweetId) {
+        continue;
+      }
+      
+      // Перевірка в пам'яті (швидка)
+      if (threadManager.isProcessed(data.tweetId)) {
+        continue;
+      }
+      
+      // КРИТИЧНО: Перевірка в IndexedDB - чи ми вже відповідали на цей твіт!
+      const alreadyRepliedInDB = await hasRepliedToProTweet(data.tweetId);
+      if (alreadyRepliedInDB) {
+        console.log(`📦 ALREADY REPLIED (DB) to tweet ${data.tweetId} from @${data.author} - SKIPPING`);
+        this.updateStatus(`⏭️ ALREADY REPLIED: @${data.author}`);
+        threadManager.markProcessed(data.tweetId);
+        continue;
+      }
+      
+      // ПЕРЕВІРКА ЧОРНОГО СПИСКУ: чи користувач нас заблокував
+      if (data.author && await isUserBlocked(data.author)) {
+        console.log(`🚫 BLOCKED USER @${data.author} - skipping entirely`);
+        this.updateStatus(`🚫 SKIP BLOCKED: @${data.author}`);
+        threadManager.markProcessed(data.tweetId);
         continue;
       }
       
@@ -1672,12 +2213,15 @@ class AutonomousPilot {
         continue;
       }
       
-      // Check if tweet is already liked (means we already processed it before)
+      // КРИТИЧНО: Пропускаємо вже лайкнуті пости (лайк = оброблено)
       if (data.isAlreadyLiked) {
-        console.log(`❤️ Already liked tweet from @${data.author} - skipping (already processed)`);
+        console.log(`🔴🔴🔴 SKIPPING LIKED POST from @${data.author} (tweetId: ${data.tweetId})`);
+        this.updateStatus(`⏭️ SKIP LIKED: @${data.author}`);
         threadManager.markProcessed(data.tweetId);
         continue;
       }
+      
+      console.log(`✅ Tweet @${data.author} NOT liked yet - will process`);
       
       // Check if verifiedOnly is enabled and author is not verified
       if (this.settings.verifiedOnly && !data.isVerified) {
@@ -1686,84 +2230,30 @@ class AutonomousPilot {
         continue;
       }
       
-      // Check if this is a reply/mention to me
-      const myUsername = this.settings.myUsername;
-      let shouldReply = false;
-      
-      if (myUsername && data.mentionsMe) {
-        const myUsernameLower = myUsername.toLowerCase().replace('@', '');
-        
-        // Check if tweet mentions me specifically
-        if (data.text.toLowerCase().includes(`@${myUsernameLower}`)) {
-          console.log(`📬 Tweet mentions me (@${myUsername}), checking settings...`);
-          
-          // Check if replying to mentions is enabled
-          const replyToMentionsEnabled = this.settings.proReplyToMentions !== false;
-          
-          if (!replyToMentionsEnabled) {
-            console.log(`⏭️ Reply to mentions is disabled in settings, skipping...`);
-            threadManager.markProcessed(data.tweetId);
-            continue;
-          }
-          
-          // Must check if already replied to this mention
-          if (await engagement.hasMyReply(tweet, myUsername)) {
-            console.log(`⏭️ Already replied to this mention`);
-            threadManager.markProcessed(data.tweetId);
-            continue;
-          }
-          
-          console.log(`✨ New mention - will prioritize replying!`);
-          shouldReply = true; // Force reply to mentions
-        }
-      }
-      
-      // For regular tweets (non-mentions), check various conditions
-      if (!shouldReply) {
-        // Check if only new tweets mode is enabled
-        if (this.settings.proOnlyNewTweets) {
-          const maxAge = this.settings.proMaxTweetAge || 60;
-          if (!engagement.isTweetNew(tweet, maxAge)) {
-            console.log(`⏭️ Skipping - tweet older than ${maxAge} minutes`);
-            threadManager.markProcessed(data.tweetId);
-            continue;
-          }
-        }
-        
-        // Check if already replied to this regular tweet
-        if (myUsername && await engagement.hasMyReply(tweet, myUsername)) {
-          console.log(`⏭️ Skipping - already replied as @${myUsername}`);
-          threadManager.markProcessed(data.tweetId);
-          continue;
-        }
-      }
-
-      // Mark as processed immediately to avoid duplicates
+      // Mark as processed immediately
       threadManager.markProcessed(data.tweetId);
+      processedCount++;
 
-      // ADD VISUAL INDICATOR - highlight the tweet being processed
+      // ADD VISUAL INDICATOR
       tweet.classList.add('pro-processing');
-      tweet.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-      // Random engagement decision (only for non-mention tweets)
-      if (!shouldReply) {
-        shouldReply = Math.random() * 100 < this.settings.proReplyProbability;
-      }
+      // ЗАВЖДИ намагаємось відповісти (висока ймовірність)
+      const shouldReply = Math.random() * 100 < this.settings.proReplyProbability;
       const shouldLike = Math.random() * 100 < this.settings.proLikeProbability;
 
-      // Like first (if enabled)
+      // Like
       if (shouldLike) {
-        this.updateStatus('❤️ LIKING...');
+        this.updateStatus(`❤️ LIKING @${data.author}...`);
         await engagement.likeTweet(tweet);
-        this.updateStats(); // Update UI after like
-        await antiDetect.wait(antiDetect.humanDelay(1000, 0.4));
+        this.updateStats();
+        await antiDetect.wait(antiDetect.humanDelay(500, 0.3));
       }
 
-      // Reply (if enabled and under limit)
+      // Reply
       if (shouldReply) {
         const limit = this.settings.proMaxReplies;
         if (limit === 0 || engagement.replyCount < limit) {
-          this.updateStatus('💬 GENERATING REPLY...');
+          this.updateStatus(`💬 REPLYING TO @${data.author}...`);
           
           const reply = await engagement.generateReply(
             data.text,
@@ -1772,28 +2262,37 @@ class AutonomousPilot {
           );
 
           if (reply) {
-            this.updateStatus('⌨️ POSTING REPLY...');
-            const success = await engagement.postReply(tweet, reply, this.settings.myUsername);
+            this.updateStatus(`⌨️ POSTING: "${reply.substring(0, 30)}..."`);
+            const result = await engagement.postReply(tweet, reply, this.settings.myUsername);
             
-            if (success) {
-              this.updateStatus('✅ REPLY POSTED');
-              this.updateStats(); // Update UI after reply
-              await antiDetect.wait(antiDetect.humanDelay(3000, 0.5));
+            // Перевіряємо чи нас заблокували
+            if (result && typeof result === 'object' && result.blocked) {
+              console.log(`🚫🚫🚫 BLOCKED BY @${result.author} - added to blacklist`);
+              this.updateStatus(`🚫 BLOCKED BY @${result.author}!`);
+              await antiDetect.wait(2000);
+            } else if (result === true) {
+              this.updateStatus(`✅ REPLIED TO @${data.author}`);
+              this.updateStats();
+              await antiDetect.wait(antiDetect.humanDelay(1500, 0.4));
             }
           }
-        } else {
-          this.updateStatus('🎯 REPLY LIMIT REACHED');
-          tweet.classList.remove('pro-processing'); // Remove indicator
-          break;
         }
       }
 
-      // Remove visual indicator after processing
+      // Remove visual indicator
       tweet.classList.remove('pro-processing');
 
-      // Human-like pause between tweets
-      await antiDetect.thinkingPause();
+      // Pause after processing one tweet
+      await antiDetect.wait(antiDetect.humanDelay(1000, 0.3));
     }
+    
+    console.log(`📊 Processed ${processedCount} tweet(s) this iteration`);
+    return processedCount;
+  }
+
+  // Legacy function for compatibility
+  async processCurrentPage() {
+    return await this.processAllTweetsOnPage();
   }
 }
 

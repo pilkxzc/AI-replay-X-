@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X Gemini Commenter",
-  "version": "2.7.0",
+  "version": "2.9.1",
   "description": "Autonomous AI commenter - no emojis, no punctuation, 3-6 words",
   "permissions": [
     "storage",

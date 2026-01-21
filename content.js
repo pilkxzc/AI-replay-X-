@@ -1144,10 +1144,40 @@ async function processNextTweetInLoop() {
       continue;
     }
     
-    // Check if tweet is already LIKED (means we already processed it before)
+    // КРИТИЧНО: Перевіряємо чи пост вже лайкнутий (лайк = оброблено, скіпаємо!)
+    let isAlreadyLiked = false;
+    
+    // Метод 1: unlike кнопка
     const unlikeBtn = tweet.querySelector('[data-testid="unlike"]');
     if (unlikeBtn) {
-      console.log(`❤️ Already liked tweet - skipping (already processed)`);
+      isAlreadyLiked = true;
+    }
+    
+    // Метод 2: aria-label кнопки like
+    if (!isAlreadyLiked) {
+      const likeBtn = tweet.querySelector('[data-testid="like"]');
+      if (likeBtn) {
+        const ariaLabel = (likeBtn.getAttribute('aria-label') || '').toLowerCase();
+        if (ariaLabel.includes('unlike') || ariaLabel.includes('liked') || ariaLabel.includes('undo')) {
+          isAlreadyLiked = true;
+        }
+      }
+    }
+    
+    // Метод 3: колір серця (червоний = лайкнуто)
+    if (!isAlreadyLiked) {
+      const heartIcon = tweet.querySelector('[data-testid="like"] svg, [data-testid="unlike"] svg');
+      if (heartIcon) {
+        const style = window.getComputedStyle(heartIcon);
+        const color = style.color || style.fill;
+        if (color.includes('249') || color.includes('224') || color.includes('rose') || color.includes('red') || color.includes('pink')) {
+          isAlreadyLiked = true;
+        }
+      }
+    }
+    
+    if (isAlreadyLiked) {
+      console.log(`🔴🔴🔴 SKIPPING LIKED TWEET - already processed!`);
       tweet.setAttribute('data-gemini-processed', 'true');
       continue;
     }
