@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>X AI Commenter Pro - Settings</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Courier New', 'Consolas', monospace;
+      background: #0a0a0a;
+      color: #e6e6e6;
+      min-height: 100vh;
+      background-image:
+        linear-gradient(0deg, rgba(0, 255, 65, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 65, 0.02) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #000 0%, #0a0a0a 50%, #000 100%);
+      padding: 20px 40px;
+      border-bottom: 2px solid #00ff41;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, #00ff41 0%, #00cc33 100%);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #000;
+      animation: logoPulse 2s infinite;
+    }
+
+    @keyframes logoPulse {
+      0%, 100% { box-shadow: 0 0 15px rgba(0, 255, 65, 0.5); }
+      50% { box-shadow: 0 0 35px rgba(0, 255, 65, 0.8); }
+    }
+
+    .header-title h1 {
+      font-size: 24px;
+      font-weight: 900;
+      color: #00ff41;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-shadow: 0 0 20px rgba(0, 255, 65, 0.7);
+    }
+
+    .header-title .version {
+      font-size: 11px;
+      color: #66ff88;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .header-btn {
+      padding: 10px 20px;
+      background: rgba(0, 255, 65, 0.1);
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      color: #00ff41;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+      transition: all 0.2s;
+    }
+
+    .header-btn:hover {
+      background: rgba(0, 255, 65, 0.2);
+      border-color: #00ff41;
+      box-shadow: 0 0 15px rgba(0, 255, 65, 0.4);
+    }
+
+    /* Stats Bar */
+    .stats-bar {
+      background: linear-gradient(90deg, rgba(0, 255, 65, 0.05) 0%, transparent 50%, rgba(0, 255, 65, 0.05) 100%);
+      padding: 16px 40px;
+      border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stats-grid {
+      display: flex;
+      gap: 40px;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 900;
+      color: #00ff41;
+      text-shadow: 0 0 15px rgba(0, 255, 65, 0.5);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: #66ff88;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    .ollama-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      background: #00ff41;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      box-shadow: 0 0 15px rgba(0, 255, 65, 0.8);
+      animation: dotPulse 1.5s infinite;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .status-dot.offline {
+      background: #ff0055;
+      box-shadow: 0 0 15px rgba(255, 0, 85, 0.8);
+      animation: none;
+    }
+
+    .status-dot.checking {
+      background: #ffaa00;
+      box-shadow: 0 0 15px rgba(255, 170, 0, 0.8);
+    }
+
+    .status-text {
+      font-size: 11px;
+      color: #66ff88;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Main Layout */
+    .main-container {
+      display: flex;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 30px 40px;
+      gap: 30px;
+    }
+
+    .sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 120px;
+      height: fit-content;
+    }
+
+    .nav-menu {
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      padding: 10px;
+    }
+
+    .nav-item {
+      display: block;
+      padding: 12px 16px;
+      color: #66ff88;
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .nav-item:hover {
+      background: rgba(0, 255, 65, 0.05);
+      color: #00ff41;
+      border-left-color: rgba(0, 255, 65, 0.5);
+    }
+
+    .nav-item.active {
+      background: rgba(0, 255, 65, 0.1);
+      color: #00ff41;
+      border-left-color: #00ff41;
+    }
+
+    .content-area {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Sections */
+    .section {
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      border-left: 4px solid #00ff41;
+      padding: 24px;
+      margin-bottom: 20px;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+      position: relative;
+    }
+
+    .section::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 12px 12px 0;
+      border-color: transparent #00ff41 transparent transparent;
+    }
+
+    .section.cyan { border-left-color: #00d9ff; }
+    .section.cyan::before { border-color: transparent #00d9ff transparent transparent; }
+    .section.purple { border-left-color: #a855f7; }
+    .section.purple::before { border-color: transparent #a855f7 transparent transparent; }
+    .section.orange { border-left-color: #f97316; }
+    .section.orange::before { border-color: transparent #f97316 transparent transparent; }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #00ff41;
+      margin-bottom: 16px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px rgba(0, 255, 65, 0.5);
+    }
+
+    .section.cyan .section-title { color: #00d9ff; text-shadow: 0 0 10px rgba(0, 217, 255, 0.5); }
+    .section.purple .section-title { color: #a855f7; text-shadow: 0 0 10px rgba(168, 85, 247, 0.5); }
+    .section.orange .section-title { color: #f97316; text-shadow: 0 0 10px rgba(249, 115, 22, 0.5); }
+
+    .section-desc {
+      font-size: 11px;
+      color: #66ff88;
+      margin-bottom: 16px;
+      line-height: 1.6;
+      opacity: 0.8;
+    }
+
+    /* Grid Layout */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    @media (max-width: 1200px) {
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .main-container { flex-direction: column; }
+      .sidebar { width: 100%; position: static; }
+      .nav-menu { display: flex; flex-wrap: wrap; gap: 5px; }
+      .nav-item { flex: 1; min-width: 100px; text-align: center; border-left: none; border-bottom: 3px solid transparent; }
+      .nav-item.active { border-bottom-color: #00ff41; }
+    }
+
+    /* Form Elements */
+    label {
+      display: block;
+      margin-top: 14px;
+      font-size: 11px;
+      color: #66ff88;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      margin-top: 8px;
+      padding: 12px 14px;
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      background: #000;
+      color: #00ff41;
+      font-size: 13px;
+      font-family: 'Courier New', monospace;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+      transition: all 0.2s;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #00ff41;
+      box-shadow: 0 0 20px rgba(0, 255, 65, 0.3), inset 0 0 15px rgba(0, 255, 65, 0.1);
+    }
+
+    /* Toggle Switch */
+    .toggle-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      margin-top: 12px;
+    }
+
+    .toggle-label {
+      font-size: 12px;
+      color: #b8ffcc;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 50px;
+      height: 26px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 0, 85, 0.3);
+      border: 1px solid #ff0055;
+      transition: 0.3s;
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+    }
+
+    .toggle-slider::before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #ff0055;
+      transition: 0.3s;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: rgba(0, 255, 65, 0.3);
+      border-color: #00ff41;
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(24px);
+      background: #00ff41;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 14px 24px;
+      margin-top: 14px;
+      border: 2px solid rgba(0, 255, 65, 0.3);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      background: #000;
+      color: #00ff41;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.2), transparent);
+      transition: left 0.5s;
+    }
+
+    .btn:hover::before {
+      left: 100%;
+    }
+
+    .btn:hover {
+      border-color: #00ff41;
+      box-shadow: 0 0 25px rgba(0, 255, 65, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary {
+      background: rgba(0, 255, 65, 0.1);
+      border-color: #00ff41;
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    /* Slider */
+    .slider-container {
+      margin-top: 14px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .slider-value {
+      font-size: 14px;
+      font-weight: 900;
+      color: #00ff41;
+      text-shadow: 0 0 5px rgba(0, 255, 65, 0.5);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 8px;
+      -webkit-appearance: none;
+      background: rgba(0, 255, 65, 0.2);
+      border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      background: #00ff41;
+      cursor: pointer;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      box-shadow: 0 0 15px rgba(0, 255, 65, 0.8);
+    }
+
+    /* Style Cards */
+    .style-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .style-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .style-card {
+      padding: 16px 12px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+    }
+
+    .style-card:hover {
+      border-color: rgba(0, 255, 65, 0.5);
+      background: rgba(0, 255, 65, 0.05);
+    }
+
+    .style-card.active {
+      border-color: #00ff41;
+      background: rgba(0, 255, 65, 0.15);
+      box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+    }
+
+    .style-card-icon {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .style-card-name {
+      font-size: 10px;
+      color: #66ff88;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .style-card.active .style-card-name {
+      color: #00ff41;
+    }
+
+    /* Preset buttons */
+    .preset-select {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .preset-btn {
+      padding: 12px 18px;
+      font-size: 11px;
+      font-weight: 900;
+      border: 1px solid rgba(0, 255, 65, 0.3);
+      background: #000;
+      color: #66ff88;
+      cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+    }
+
+    .preset-btn:hover {
+      border-color: #00ff41;
+      color: #00ff41;
+      box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+    }
+
+    .preset-btn.active {
+      background: rgba(0, 255, 65, 0.15);
+      color: #00ff41;
+      border-color: #00ff41;
+    }
+
+    /* Rep Filter */
+    .rep-filter {
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      padding: 16px;
+      margin-top: 14px;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    }
+
+    .rep-filter-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rep-filter-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #00ff41;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .rep-filter-desc {
+      font-size: 10px;
+      color: #66ff88;
+      margin-left: auto;
+    }
+
+    .rep-filter-inputs {
+      display: none;
+    }
+
+    .rep-filter.active .rep-filter-inputs {
+      display: flex;
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .rep-filter-inputs > div {
+      flex: 1;
+    }
+
+    /* Column Profiles */
+    .column-profile {
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      padding: 16px;
+      margin-bottom: 12px;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+    }
+
+    .column-profile-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .column-number {
+      font-size: 12px;
+      font-weight: 900;
+      color: #a855f7;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      min-width: 55px;
+    }
+
+    .col-priority {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 11px;
+      background: #000;
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      color: #a855f7;
+    }
+
+    .column-profile-settings {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(168, 85, 247, 0.2);
+    }
+
+    .col-setting {
+      flex: 1;
+    }
+
+    .col-setting label {
+      font-size: 9px;
+      margin: 0 0 6px 0;
+    }
+
+    .col-setting input {
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .more-columns {
+      margin-top: 12px;
+    }
+
+    .more-columns summary {
+      font-size: 11px;
+      color: #66ff88;
+      cursor: pointer;
+      padding: 10px 0;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .more-columns summary:hover {
+      color: #00ff41;
+    }
+
+    #columnProfilesContainer {
+      display: none;
+    }
+
+    /* Schedule */
+    .schedule-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .schedule-day {
+      padding: 12px 8px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: #66ff88;
+    }
+
+    .schedule-day:hover {
+      border-color: rgba(0, 255, 65, 0.5);
+    }
+
+    .schedule-day.active {
+      background: rgba(0, 255, 65, 0.2);
+      border-color: #00ff41;
+      color: #00ff41;
+    }
+
+    /* Activity Log */
+    .activity-log {
+      max-height: 300px;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.8);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      padding: 12px;
+      font-size: 11px;
+    }
+
+    .activity-log::-webkit-scrollbar { width: 6px; }
+    .activity-log::-webkit-scrollbar-track { background: #000; }
+    .activity-log::-webkit-scrollbar-thumb { background: #00ff41; }
+
+    .log-entry {
+      padding: 8px 12px;
+      border-left: 3px solid #00ff41;
+      margin-bottom: 6px;
+      background: rgba(0, 255, 65, 0.02);
+    }
+
+    .log-entry.like { border-left-color: #ff6b9d; }
+    .log-entry.reply { border-left-color: #00d9ff; }
+    .log-entry.skip { border-left-color: #ffaa00; }
+    .log-entry.error { border-left-color: #ff0055; }
+
+    .log-time { color: #666; margin-right: 10px; }
+    .log-message { color: #b8ffcc; }
+
+    /* Info box */
+    .info {
+      font-size: 11px;
+      color: #66ff88;
+      margin-top: 10px;
+      padding: 12px;
+      background: rgba(0, 255, 65, 0.05);
+      border-left: 3px solid rgba(0, 255, 65, 0.3);
+    }
+
+    .info.error {
+      color: #ff6688;
+      background: rgba(255, 0, 85, 0.05);
+      border-left-color: #ff0055;
+    }
+
+    .row {
+      display: flex;
+      gap: 16px;
+    }
+    .row > * { flex: 1; }
+
+    /* Feature list */
+    .feature-list {
+      padding: 14px;
+      background: rgba(0, 0, 0, 0.3);
+      margin-top: 16px;
+    }
+
+    .feature-list-title {
+      font-size: 12px;
+      color: #66ff88;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .feature-list ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    .feature-list li {
+      font-size: 11px;
+      color: #999;
+      padding: 4px 0;
+      padding-left: 20px;
+      position: relative;
+    }
+
+    .feature-list li::before {
+      content: '>';
+      position: absolute;
+      left: 0;
+      color: #00ff41;
+    }
+
+    /* Save notification */
+    .save-notification {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      padding: 16px 24px;
+      background: rgba(0, 255, 65, 0.2);
+      border: 2px solid #00ff41;
+      color: #00ff41;
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+      box-shadow: 0 0 30px rgba(0, 255, 65, 0.5);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s;
+      z-index: 1000;
+    }
+
+    .save-notification.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">X</div>
+      <div class="header-title">
+        <h1>AI Commenter Pro</h1>
+        <div class="version">v3.5.0 - Full Settings</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="header-btn" id="exportBtn">Export</button>
+      <button class="header-btn" id="importBtn">Import</button>
+      <input type="file" id="importFile" accept=".json" style="display: none;">
+      <button class="header-btn" id="checkOllamaBtn">Check Ollama</button>
+    </div>
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar">
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-value" id="statReplies">0</div>
+        <div class="stat-label">Replies</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="statLikes">0</div>
+        <div class="stat-label">Likes</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="statSkipped">0</div>
+        <div class="stat-label">Skipped</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="statSession">0m</div>
+        <div class="stat-label">Session</div>
+      </div>
+    </div>
+    <div class="ollama-status" id="ollamaStatus">
+      <div class="status-dot checking"></div>
+      <span class="status-text">CHECKING</span>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="main-container">
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+      <nav class="nav-menu">
+        <a class="nav-item active" data-tab="main">Main</a>
+        <a class="nav-item" data-tab="ai">AI Settings</a>
+        <a class="nav-item" data-tab="filters">Filters</a>
+        <a class="nav-item" data-tab="timing">Timing</a>
+        <a class="nav-item" data-tab="pro">X Pro Mode</a>
+        <a class="nav-item" data-tab="columns">Columns</a>
+        <a class="nav-item" data-tab="advanced">Advanced</a>
+      </nav>
+    </div>
+
+    <!-- Content Area -->
+    <div class="content-area">
+      <!-- Main Tab -->
+      <div class="tab-content active" id="tab-main">
+        <div class="grid-2">
+          <!-- Quick Presets -->
+          <div class="section">
+            <div class="section-title">Quick Presets</div>
+            <div class="section-desc">One-click configurations for different use cases</div>
+            <div class="preset-select">
+              <button class="preset-btn" data-preset="trust">Trust</button>
+              <button class="preset-btn" data-preset="builder">Builder</button>
+              <button class="preset-btn" data-preset="fast">Fast</button>
+              <button class="preset-btn" data-preset="balanced">Balanced</button>
+              <button class="preset-btn" data-preset="open">Open</button>
+            </div>
+          </div>
+
+          <!-- Language -->
+          <div class="section">
+            <div class="section-title">Language</div>
+            <div class="section-desc">Language for generated comments</div>
+            <select id="language">
+              <option value="en">English</option>
+              <option value="uk">Українська</option>
+              <option value="ru">Русский</option>
+              <option value="es">Español</option>
+              <option value="de">Deutsch</option>
+              <option value="fr">Français</option>
+              <option value="pt">Português</option>
+              <option value="it">Italiano</option>
+              <option value="pl">Polski</option>
+              <option value="ja">日本語</option>
+              <option value="zh">中文</option>
+              <option value="ko">한국어</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Master Controls -->
+        <div class="section">
+          <div class="section-title">Master Controls</div>
+          <div class="grid-2">
+            <div>
+              <div class="toggle-container">
+                <span class="toggle-label">Auto-Send Comments</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="autoSend">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-container">
+                <span class="toggle-label">Auto-Like Tweets</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="autoLike">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+            <div>
+              <div class="toggle-container">
+                <span class="toggle-label">Verified Users Only</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="verifiedOnly">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-container">
+                <span class="toggle-label">Skip Replies (Original Only)</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="skipReplies" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn">Save All Settings</button>
+      </div>
+
+      <!-- AI Tab -->
+      <div class="tab-content" id="tab-ai">
+        <div class="grid-2">
+          <!-- Ollama Settings -->
+          <div class="section">
+            <div class="section-title">Ollama Connection</div>
+
+            <label>Ollama URL</label>
+            <input type="text" id="ollamaUrl" value="http://127.0.0.1:11434">
+
+            <label>Text Model</label>
+            <input type="text" id="ollamaModel" value="llama3.2">
+
+            <label>Vision Model (for images)</label>
+            <input type="text" id="ollamaVisionModel" value="llava:7b">
+
+            <div class="info" id="ollamaInfo">Click "Check Ollama" to verify connection</div>
+          </div>
+
+          <!-- AI Parameters -->
+          <div class="section">
+            <div class="section-title">AI Parameters</div>
+
+            <div class="slider-container">
+              <div class="slider-header">
+                <label>Creativity Level</label>
+                <span class="slider-value" id="creativityValue">70%</span>
+              </div>
+              <input type="range" id="aiCreativity" min="0" max="100" value="70">
+            </div>
+            <div class="info">Higher = more creative but less predictable</div>
+
+            <div class="slider-container">
+              <div class="slider-header">
+                <label>Response Length</label>
+                <span class="slider-value" id="lengthValue">Short</span>
+              </div>
+              <input type="range" id="responseLength" min="1" max="3" value="1">
+            </div>
+            <div class="info">1 = Short (3-5 words), 2 = Medium, 3 = Long</div>
+          </div>
+        </div>
+
+        <!-- Comment Style -->
+        <div class="section purple">
+          <div class="section-title">Comment Style</div>
+          <div class="section-desc">Choose the tone and personality for generated comments</div>
+          <div class="style-grid">
+            <div class="style-card active" data-style="casual">
+              <div class="style-card-icon">😎</div>
+              <div class="style-card-name">Casual</div>
+            </div>
+            <div class="style-card" data-style="witty">
+              <div class="style-card-icon">🧠</div>
+              <div class="style-card-name">Witty</div>
+            </div>
+            <div class="style-card" data-style="friendly">
+              <div class="style-card-icon">🤝</div>
+              <div class="style-card-name">Friendly</div>
+            </div>
+            <div class="style-card" data-style="curious">
+              <div class="style-card-icon">🤔</div>
+              <div class="style-card-name">Curious</div>
+            </div>
+            <div class="style-card" data-style="supportive">
+              <div class="style-card-icon">💪</div>
+              <div class="style-card-name">Supportive</div>
+            </div>
+            <div class="style-card" data-style="skeptical">
+              <div class="style-card-icon">🧐</div>
+              <div class="style-card-name">Skeptical</div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn2">Save All Settings</button>
+      </div>
+
+      <!-- Filters Tab -->
+      <div class="tab-content" id="tab-filters">
+        <!-- Reputation Filters -->
+        <div class="section">
+          <div class="section-title">Reputation Filters</div>
+          <div class="section-desc">Filter tweets by reputation scores from external extensions</div>
+
+          <div class="grid-2">
+            <!-- Ethos Filter -->
+            <div class="rep-filter" id="ethosFilter">
+              <div class="rep-filter-header">
+                <input type="checkbox" id="enableEthosFilter">
+                <span class="rep-filter-title">Ethos Credibility</span>
+                <span class="rep-filter-desc">0-2800</span>
+              </div>
+              <div class="rep-filter-inputs">
+                <div>
+                  <label>Min Score</label>
+                  <input type="number" id="minEthosScore" value="1600">
+                </div>
+                <div>
+                  <label>Max Score</label>
+                  <input type="number" id="maxEthosScore" value="2800">
+                </div>
+              </div>
+            </div>
+
+            <!-- Wallchain Filter -->
+            <div class="rep-filter" id="wallchainFilter">
+              <div class="rep-filter-header">
+                <input type="checkbox" id="enableWallchainFilter">
+                <span class="rep-filter-title">Wallchain X Score</span>
+                <span class="rep-filter-desc">0-1000</span>
+              </div>
+              <div class="rep-filter-inputs">
+                <div>
+                  <label>Min Score</label>
+                  <input type="number" id="minWallchainScore" value="100">
+                </div>
+                <div>
+                  <label>Max Score</label>
+                  <input type="number" id="maxWallchainScore" value="1000">
+                </div>
+              </div>
+            </div>
+
+            <!-- Kaito Filter -->
+            <div class="rep-filter" id="kaitoFilter">
+              <div class="rep-filter-header">
+                <input type="checkbox" id="enableKaitoFilter">
+                <span class="rep-filter-title">Kaito Yaps</span>
+                <span class="rep-filter-desc">Activity</span>
+              </div>
+              <div class="rep-filter-inputs">
+                <div>
+                  <label>Min Yaps</label>
+                  <input type="number" id="minKaitoYaps" value="50">
+                </div>
+                <div>
+                  <label>Max Yaps</label>
+                  <input type="number" id="maxKaitoYaps" value="0" placeholder="0 = no limit">
+                </div>
+              </div>
+            </div>
+
+            <!-- Moni Filter -->
+            <div class="rep-filter" id="moniFilter">
+              <div class="rep-filter-header">
+                <input type="checkbox" id="enableMoniFilter">
+                <span class="rep-filter-title">Moni Score</span>
+                <span class="rep-filter-desc">Smart Followers</span>
+              </div>
+              <div class="rep-filter-inputs">
+                <div>
+                  <label>Min Score</label>
+                  <input type="number" id="minMoniScore" value="200">
+                </div>
+                <div>
+                  <label>Max Score</label>
+                  <input type="number" id="maxMoniScore" value="0" placeholder="0 = no limit">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top: 16px;">
+            <div>
+              <label>Filter Logic</label>
+              <select id="reputationLogic">
+                <option value="any">ANY filter passes</option>
+                <option value="all">ALL must pass</option>
+              </select>
+            </div>
+            <div>
+              <label>If score missing</label>
+              <select id="reputationMissingPolicy">
+                <option value="allow">Allow tweet</option>
+                <option value="skip">Skip tweet</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Lists -->
+        <div class="section orange">
+          <div class="section-title">User Lists</div>
+          <div class="grid-3">
+            <div>
+              <label>Your Username</label>
+              <input type="text" id="myUsername" placeholder="yourusername">
+            </div>
+            <div>
+              <label>Whitelist (one per line)</label>
+              <textarea id="whitelistUsers" rows="4" placeholder="elonmusk&#10;vitalikbuterin"></textarea>
+            </div>
+            <div>
+              <label>Blacklist (one per line)</label>
+              <textarea id="blacklistUsers" rows="4" placeholder="spammer1&#10;bot2"></textarea>
+            </div>
+          </div>
+
+          <label>Blacklist Words (skip tweets containing)</label>
+          <textarea id="blacklistWords" rows="2" placeholder="giveaway, airdrop, dm me"></textarea>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn3">Save All Settings</button>
+      </div>
+
+      <!-- Timing Tab -->
+      <div class="tab-content" id="tab-timing">
+        <div class="grid-2">
+          <!-- Delays -->
+          <div class="section">
+            <div class="section-title">Action Delays</div>
+
+            <div class="row">
+              <div>
+                <label>Min Delay (sec)</label>
+                <input type="number" id="minDelay" value="5" min="1">
+              </div>
+              <div>
+                <label>Max Delay (sec)</label>
+                <input type="number" id="maxDelay" value="15" min="1">
+              </div>
+            </div>
+
+            <div class="slider-container">
+              <div class="slider-header">
+                <label>Like Probability</label>
+                <span class="slider-value" id="likeProbValue">50%</span>
+              </div>
+              <input type="range" id="likeProbability" min="0" max="100" value="50">
+            </div>
+
+            <label>Max Comments (0 = unlimited)</label>
+            <input type="number" id="maxComments" value="0" min="0">
+          </div>
+
+          <!-- Schedule -->
+          <div class="section cyan">
+            <div class="section-title">Schedule</div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Enable Schedule</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="enableSchedule">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <label>Active Days</label>
+            <div class="schedule-grid">
+              <div class="schedule-day active" data-day="0">Sun</div>
+              <div class="schedule-day active" data-day="1">Mon</div>
+              <div class="schedule-day active" data-day="2">Tue</div>
+              <div class="schedule-day active" data-day="3">Wed</div>
+              <div class="schedule-day active" data-day="4">Thu</div>
+              <div class="schedule-day active" data-day="5">Fri</div>
+              <div class="schedule-day active" data-day="6">Sat</div>
+            </div>
+
+            <div class="row" style="margin-top: 14px;">
+              <div>
+                <label>Start Hour (0-23)</label>
+                <input type="number" id="scheduleStart" value="9" min="0" max="23">
+              </div>
+              <div>
+                <label>End Hour (0-23)</label>
+                <input type="number" id="scheduleEnd" value="22" min="0" max="23">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Humanization -->
+        <div class="section">
+          <div class="section-title">Humanization</div>
+          <div class="grid-3">
+            <div>
+              <div class="slider-container">
+                <div class="slider-header">
+                  <label>Human-like Behavior</label>
+                  <span class="slider-value" id="humanLevelValue">High</span>
+                </div>
+                <input type="range" id="humanizationLevel" min="1" max="3" value="3">
+              </div>
+            </div>
+            <div>
+              <div class="toggle-container">
+                <span class="toggle-label">Random Skip (15%)</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="randomSkip" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+            <div>
+              <div class="toggle-container">
+                <span class="toggle-label">Simulate Reading</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="readingTime" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn4">Save All Settings</button>
+      </div>
+
+      <!-- X Pro Tab -->
+      <div class="tab-content" id="tab-pro">
+        <div class="grid-2">
+          <!-- Main Toggle -->
+          <div class="section cyan">
+            <div class="section-title">X Pro Autonomous Mode</div>
+            <div class="section-desc">Multi-column autopilot for pro.x.com</div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Enable Pro Autonomous Mode</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proAutoMode">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">1 Reply Per Column</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proOnePerColumn" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Like Every Reply</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proAlwaysLike" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Skip Reply Tweets</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proSkipReplies" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Time Settings -->
+          <div class="section">
+            <div class="section-title">Timing</div>
+
+            <div class="row">
+              <div>
+                <label>Min Delay (sec)</label>
+                <input type="number" id="proMinDelay" value="30" min="10">
+              </div>
+              <div>
+                <label>Max Delay (sec)</label>
+                <input type="number" id="proMaxDelay" value="90" min="20">
+              </div>
+            </div>
+
+            <label>Max Post Age (minutes)</label>
+            <input type="number" id="proMaxTweetAge" value="120" min="5">
+
+            <label>Max Replies per Session (0 = unlimited)</label>
+            <input type="number" id="proMaxReplies" value="0" min="0">
+
+            <label>Cache Duration (days)</label>
+            <input type="number" id="proCacheDays" value="14" min="1" max="30">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Reply Format -->
+          <div class="section purple">
+            <div class="section-title">Reply Format</div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">English Only</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proEnglishOnly" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="row">
+              <div>
+                <label>Min Words</label>
+                <input type="number" id="proMinWords" value="3" min="2" max="10">
+              </div>
+              <div>
+                <label>Max Words</label>
+                <input type="number" id="proMaxWords" value="10" min="3" max="15">
+              </div>
+            </div>
+
+            <div class="feature-list">
+              <div class="feature-list-title">Reply Rules</div>
+              <ul>
+                <li>3-10 words, one sentence</li>
+                <li>No emojis, no AI words</li>
+                <li>Lowercase, natural tone</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Anti-Detection -->
+          <div class="section">
+            <div class="section-title">Anti-Detection</div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Human-like Typing</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proHumanTyping" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Random Micro-Pauses</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proMicroPauses" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Session Breaks</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proSessionBreaks" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-container">
+              <span class="toggle-label">Auto-Refresh</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="proAutoRefresh" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <label>Refresh Interval (min)</label>
+            <input type="number" id="proRefreshInterval" value="5" min="2" max="30">
+          </div>
+        </div>
+
+        <!-- Blacklist -->
+        <div class="section orange">
+          <div class="section-title">Pro Blacklist</div>
+          <label>Ignored Users (one per line)</label>
+          <textarea id="proBlacklist" rows="4" placeholder="username1&#10;username2"></textarea>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn5">Save All Settings</button>
+      </div>
+
+      <!-- Columns Tab -->
+      <div class="tab-content" id="tab-columns">
+        <div class="section purple">
+          <div class="section-title">Column Profiles</div>
+          <div class="section-desc">Configure individual behavior for each detected column (1-6)</div>
+
+          <div class="toggle-container">
+            <span class="toggle-label">Enable Column-Specific Settings</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="proColumnProfiles">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div id="columnProfilesContainer" style="margin-top: 16px;">
+            <div class="grid-2">
+              <!-- Column 1 -->
+              <div class="column-profile" data-column="1">
+                <div class="column-profile-header">
+                  <input type="checkbox" id="colEnabled1" checked>
+                  <span class="column-number">Column 1</span>
+                  <select id="colPriority1" class="col-priority">
+                    <option value="1">Priority: Low</option>
+                    <option value="2">Priority: Medium</option>
+                    <option value="3" selected>Priority: High</option>
+                  </select>
+                </div>
+                <div class="column-profile-settings">
+                  <div class="col-setting">
+                    <label>Reply %</label>
+                    <input type="number" id="colReplyProb1" value="90" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Like %</label>
+                    <input type="number" id="colLikeProb1" value="60" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Max Age (min)</label>
+                    <input type="number" id="colMaxAge1" value="60" min="5">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Column 2 -->
+              <div class="column-profile" data-column="2">
+                <div class="column-profile-header">
+                  <input type="checkbox" id="colEnabled2" checked>
+                  <span class="column-number">Column 2</span>
+                  <select id="colPriority2" class="col-priority">
+                    <option value="1">Priority: Low</option>
+                    <option value="2" selected>Priority: Medium</option>
+                    <option value="3">Priority: High</option>
+                  </select>
+                </div>
+                <div class="column-profile-settings">
+                  <div class="col-setting">
+                    <label>Reply %</label>
+                    <input type="number" id="colReplyProb2" value="70" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Like %</label>
+                    <input type="number" id="colLikeProb2" value="50" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Max Age (min)</label>
+                    <input type="number" id="colMaxAge2" value="90" min="5">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Column 3 -->
+              <div class="column-profile" data-column="3">
+                <div class="column-profile-header">
+                  <input type="checkbox" id="colEnabled3" checked>
+                  <span class="column-number">Column 3</span>
+                  <select id="colPriority3" class="col-priority">
+                    <option value="1" selected>Priority: Low</option>
+                    <option value="2">Priority: Medium</option>
+                    <option value="3">Priority: High</option>
+                  </select>
+                </div>
+                <div class="column-profile-settings">
+                  <div class="col-setting">
+                    <label>Reply %</label>
+                    <input type="number" id="colReplyProb3" value="50" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Like %</label>
+                    <input type="number" id="colLikeProb3" value="40" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Max Age (min)</label>
+                    <input type="number" id="colMaxAge3" value="120" min="5">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Column 4 -->
+              <div class="column-profile" data-column="4">
+                <div class="column-profile-header">
+                  <input type="checkbox" id="colEnabled4">
+                  <span class="column-number">Column 4</span>
+                  <select id="colPriority4" class="col-priority">
+                    <option value="1" selected>Priority: Low</option>
+                    <option value="2">Priority: Medium</option>
+                    <option value="3">Priority: High</option>
+                  </select>
+                </div>
+                <div class="column-profile-settings">
+                  <div class="col-setting">
+                    <label>Reply %</label>
+                    <input type="number" id="colReplyProb4" value="40" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Like %</label>
+                    <input type="number" id="colLikeProb4" value="30" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Max Age (min)</label>
+                    <input type="number" id="colMaxAge4" value="60" min="5">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Column 5 -->
+              <div class="column-profile" data-column="5">
+                <div class="column-profile-header">
+                  <input type="checkbox" id="colEnabled5">
+                  <span class="column-number">Column 5</span>
+                  <select id="colPriority5" class="col-priority">
+                    <option value="1" selected>Priority: Low</option>
+                    <option value="2">Priority: Medium</option>
+                    <option value="3">Priority: High</option>
+                  </select>
+                </div>
+                <div class="column-profile-settings">
+                  <div class="col-setting">
+                    <label>Reply %</label>
+                    <input type="number" id="colReplyProb5" value="30" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Like %</label>
+                    <input type="number" id="colLikeProb5" value="20" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Max Age (min)</label>
+                    <input type="number" id="colMaxAge5" value="60" min="5">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Column 6 -->
+              <div class="column-profile" data-column="6">
+                <div class="column-profile-header">
+                  <input type="checkbox" id="colEnabled6">
+                  <span class="column-number">Column 6</span>
+                  <select id="colPriority6" class="col-priority">
+                    <option value="1" selected>Priority: Low</option>
+                    <option value="2">Priority: Medium</option>
+                    <option value="3">Priority: High</option>
+                  </select>
+                </div>
+                <div class="column-profile-settings">
+                  <div class="col-setting">
+                    <label>Reply %</label>
+                    <input type="number" id="colReplyProb6" value="20" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Like %</label>
+                    <input type="number" id="colLikeProb6" value="10" min="0" max="100">
+                  </div>
+                  <div class="col-setting">
+                    <label>Max Age (min)</label>
+                    <input type="number" id="colMaxAge6" value="60" min="5">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="info" style="margin-top: 16px;">
+            Priority affects processing order. High priority columns are processed first.
+            Reply/Like % = chance to perform action on eligible tweets.
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn6">Save All Settings</button>
+      </div>
+
+      <!-- Advanced Tab -->
+      <div class="tab-content" id="tab-advanced">
+        <div class="grid-2">
+          <!-- Activity Log -->
+          <div class="section">
+            <div class="section-title">Activity Log</div>
+            <div class="activity-log" id="activityLog">
+              <div class="log-entry">
+                <span class="log-time">--:--</span>
+                <span class="log-message">Waiting for activity...</span>
+              </div>
+            </div>
+            <button class="btn" id="clearLogBtn" style="margin-top: 12px;">Clear Log</button>
+          </div>
+
+          <!-- Data Management -->
+          <div class="section orange">
+            <div class="section-title">Data Management</div>
+
+            <div class="row">
+              <button class="btn" id="exportSettingsBtn">Export Settings</button>
+              <button class="btn" id="importSettingsBtn">Import Settings</button>
+            </div>
+
+            <button class="btn" id="resetStatsBtn" style="margin-top: 12px;">Reset Statistics</button>
+            <button class="btn" id="clearCacheBtn" style="margin-top: 12px;">Clear Reply Cache</button>
+
+            <div class="info" style="margin-top: 14px;">
+              Cache stores replied tweet IDs to avoid duplicates.
+            </div>
+          </div>
+        </div>
+
+        <!-- Debug -->
+        <div class="section">
+          <div class="section-title">Debug Info</div>
+          <div class="info" id="debugInfo">
+            Extension Version: 3.5.0<br>
+            Storage: Chrome Sync<br>
+            Last Save: --
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="saveBtn7">Save All Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Notification -->
+  <div class="save-notification" id="saveNotification">Settings Saved!</div>
+
+  <script src="popup.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,15 +1,51 @@
 // X Commenter - Background Service Worker
 // Handles Ollama API communication
+// Version 3.5.0 - X Pro mode: 3-10 words format, auto-refresh, visual column indicators
 
+// ==================== SERVICE WORKER KEEP-ALIVE ====================
+// Chrome вбиває service workers через 30 сек неактивності
+// Використовуємо alarms API щоб підтримувати worker живим
+
+// Створюємо alarm для keep-alive
+chrome.alarms.create('keepAlive', { periodInMinutes: 0.4 }); // Кожні 24 сек
+
+// Слухаємо alarm
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'keepAlive') {
+    // Просто логуємо - цього достатньо щоб підтримати worker живим
+    console.log('💓 Service Worker heartbeat');
+  }
+});
+
+// Додатковий keep-alive через self-messaging
+setInterval(() => {
+  chrome.runtime.sendMessage({ type: 'ping' }).catch(() => {
+    // Ігноруємо помилки - це нормально якщо немає listeners
+  });
+}, 25000);
+
+// Main message handler
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  console.log('📨 Message received:', request.type || request.action);
+
+  // Ping handler для keep-alive
+  if (request.type === 'ping') {
+    console.log('🏓 Ping received, responding with pong');
+    sendResponse({ pong: true });
+    return true;
+  }
+
   // Support both old format (action) and new format (type)
   const action = request.action || request.type;
-  
+
   if (action === 'generate_comment' || action === 'generateComment') {
+    console.log('🤖 Generate comment request received');
     handleGenerateComment(request).then(result => {
+      console.log('✅ Comment generated successfully');
       // Return in format expected by content.js
       sendResponse({ success: true, data: result.comment });
     }).catch(err => {
+      console.error('❌ Comment generation failed:', err.message);
       sendResponse({ success: false, error: err.message });
     });
     return true; // async response
@@ -29,98 +65,217 @@ async function handleGenerateComment(request) {
   const authorName = request.authorName || 'user';
   const language = request.language || 'en';
   const imageBase64 = request.imageBase64 || null;
-  
+
   // Get Ollama settings from storage
-  const settings = await chrome.storage.sync.get(['ollamaUrl', 'ollamaModel', 'ollamaVisionModel']);
+  const settings = await chrome.storage.sync.get([
+    'ollamaUrl', 'ollamaModel', 'ollamaVisionModel',
+    'commentStyle', 'responseLength', 'aiCreativity',
+    'proMinWords', 'proMaxWords', 'proEnglishOnly'
+  ]);
   const ollamaUrl = request.ollamaUrl || settings.ollamaUrl || 'http://localhost:11434';
   const ollamaModel = request.ollamaModel || settings.ollamaModel || 'qwen2.5:0.5b';
   const visionModel = settings.ollamaVisionModel || 'llava:7b';
-  
+  const commentStyle = settings.commentStyle || 'casual';
+  const responseLength = settings.responseLength || 1;
+  const aiCreativity = settings.aiCreativity || 70;
+
+  // X Pro mode detection (from pro-content.js or if proEnglishOnly is true with English language)
+  const isXProMode = request.isXProMode || (settings.proEnglishOnly && language === 'en');
+  const proMinWords = settings.proMinWords || 3;
+  const proMaxWords = settings.proMaxWords || 10;
+
+  // Calculate temperature from creativity (0-100 -> 0.5-1.3)
+  const temperature = 0.5 + (aiCreativity / 100) * 0.8;
+
   // Try vision model first if image is present
   if (imageBase64) {
     try {
       console.log('🖼️ Trying vision model:', visionModel);
-      const prompt = buildPrompt(tweetText, authorName, language, true);
-      const response = await callOllama(ollamaUrl, visionModel, prompt, imageBase64);
-      return { comment: cleanResponse(response) };
+      const prompt = isXProMode
+        ? buildXProPrompt(tweetText, authorName, proMinWords, proMaxWords)
+        : buildPrompt(tweetText, authorName, language, true, commentStyle, responseLength);
+      const response = await callOllama(ollamaUrl, visionModel, prompt, imageBase64, temperature);
+      return { comment: cleanResponse(response, responseLength, isXProMode, proMinWords, proMaxWords) };
     } catch (error) {
       // If vision model fails, fallback to text-only
       console.warn('⚠️ Vision model failed, falling back to text model:', error.message);
     }
   }
-  
+
   // Use text model (default or fallback)
-  const prompt = buildPrompt(tweetText, authorName, language, false);
-  
+  const prompt = isXProMode
+    ? buildXProPrompt(tweetText, authorName, proMinWords, proMaxWords)
+    : buildPrompt(tweetText, authorName, language, false, commentStyle, responseLength);
+
   try {
-    const response = await callOllama(ollamaUrl, ollamaModel, prompt, null);
-    return { comment: cleanResponse(response) };
+    const response = await callOllama(ollamaUrl, ollamaModel, prompt, null, temperature);
+    return { comment: cleanResponse(response, responseLength, isXProMode, proMinWords, proMaxWords) };
   } catch (error) {
     console.error('Ollama API error:', error);
     throw error;
   }
 }
 
-function buildPrompt(tweetText, authorName, language, hasImage = false) {
+// Special X Pro prompt format: English, 3-10 words, no emojis, natural
+function buildXProPrompt(tweetText, authorName, minWords = 3, maxWords = 10) {
+  const shortTweet = tweetText.length > 200 ? tweetText.substring(0, 200) + '...' : tweetText;
+
+  // Різні типи реплаїв для варіативності
+  const replyTypes = [
+    'a genuine observation',
+    'a quick thought',
+    'a curious question',
+    'a personal insight',
+    'a subtle agreement',
+    'an interesting angle',
+    'a relatable reaction'
+  ];
+  const replyType = replyTypes[Math.floor(Math.random() * replyTypes.length)];
+
+  const randomSeed = Math.floor(Math.random() * 10000);
+
+  return `You are a real person on X (Twitter). Reply to this tweet with ${replyType}.
+
+Tweet by @${authorName}: "${shortTweet}"
+
+STRICT FORMAT RULES:
+- Write EXACTLY ${minWords}-${maxWords} words in ONE sentence
+- English ONLY
+- ALL LOWERCASE
+- NO emojis ever
+- NO punctuation at the end (no period, no question mark unless genuinely asking)
+- NO dashes, ellipsis, or extra commas
+- Sound like a real human scrolling their feed
+
+BANNED AI WORDS (never use):
+build, innovate, revolution, beacon, leverage, synergy, ecosystem, paradigm,
+disrupt, empower, holistic, scalable, sustainable, utilize, enhance, optimize,
+streamline, robust, comprehensive, cutting-edge, amazing, wonderful, incredible,
+literally, honestly, absolutely, definitely, obviously, basically, essentially,
+great, nice, cool, awesome, interesting, thanks, agree, love this
+
+GOOD NATURAL REPLY STYLES:
+- "wait this actually makes a lot of sense"
+- "been thinking about this exact thing lately"
+- "ok but what if we consider"
+- "real talk i felt this"
+- "hmm hadnt thought of it that way"
+- "nah fr someone needed to say it"
+- "this changes how i see it tbh"
+- "lowkey the best take ive seen today"
+
+Unique seed: ${randomSeed}
+
+Reply (${minWords}-${maxWords} words, one sentence):`;
+}
+
+function buildPrompt(tweetText, authorName, language, hasImage = false, commentStyle = 'casual', responseLength = 1) {
   const langInstructions = {
-    en: 'Reply in English.',
-    uk: 'Відповідай українською.',
-    ru: 'Отвечай по-русски.',
-    es: 'Responde en español.',
-    de: 'Antworte auf Deutsch.',
-    fr: 'Réponds en français.',
-    pt: 'Responda em português.',
-    it: 'Rispondi in italiano.',
-    pl: 'Odpowiedz po polsku.',
-    ja: '日本語で返信してください。',
-    zh: '用中文回复。',
-    ko: '한국어로 답변해 주세요.'
+    en: 'Write in English only',
+    uk: 'Пиши ТІЛЬКИ українською мовою',
+    ru: 'Пиши ТОЛЬКО на русском языке',
+    es: 'Escribe SOLO en español',
+    de: 'Schreibe NUR auf Deutsch',
+    fr: 'Écris UNIQUEMENT en français',
+    pt: 'Escreva APENAS em português',
+    it: 'Scrivi SOLO in italiano',
+    pl: 'Pisz TYLKO po polsku',
+    ja: '日本語のみで書いてください',
+    zh: '只用中文写',
+    ko: '한국어로만 작성하세요'
   };
 
   const langNote = langInstructions[language] || langInstructions.en;
-  
-  const imageContext = hasImage ? `
-The tweet contains an image. React naturally to what you see but DO NOT describe the image.
-Never say interesting nice pic cool photo or similar generic image comments.` : '';
-  
-  return `Write a tweet reply. EXTREMELY SHORT.
 
-Tweet: "${tweetText}"${imageContext}
+  // Скорочуємо текст твіту якщо занадто довгий
+  const shortTweet = tweetText.length > 200 ? tweetText.substring(0, 200) + '...' : tweetText;
 
-RULES:
+  // Стилі коментарів з налаштувань
+  const stylePrompts = {
+    casual: 'relaxed and chill, like texting a friend',
+    witty: 'clever with a hint of humor, quick-witted',
+    friendly: 'warm and supportive, encouraging',
+    curious: 'asking questions, genuinely interested to learn more',
+    supportive: 'positive and uplifting, showing solidarity',
+    skeptical: 'questioning but respectful, wanting proof'
+  };
+
+  const styleNote = stylePrompts[commentStyle] || stylePrompts.casual;
+
+  // Довжина відповіді
+  const lengthRules = {
+    1: '3-5 words max',
+    2: '5-8 words',
+    3: '8-12 words'
+  };
+  const lengthNote = lengthRules[responseLength] || lengthRules[1];
+
+  // РІЗНІ ПІДХОДИ для варіативності
+  const approaches = [
+    'share a quick thought or insight',
+    'react like you just saw this on your feed',
+    'respond as if continuing a conversation',
+    'add your perspective briefly',
+    'ask a follow-up question if curious'
+  ];
+  const randomApproach = approaches[Math.floor(Math.random() * approaches.length)];
+
+  // Типи реакцій для природності
+  const reactionTypes = [
+    'agreement with nuance',
+    'mild surprise',
+    'relatable moment',
+    'quick insight',
+    'genuine question',
+    'personal take',
+    'casual observation'
+  ];
+  const randomReaction = reactionTypes[Math.floor(Math.random() * reactionTypes.length)];
+
+  const randomSeed = Math.floor(Math.random() * 1000);
+
+  return `Reply to this tweet naturally. Style: ${styleNote}. ${randomApproach}.
+
+Tweet: "${shortTweet}"
+
+YOUR TASK:
+- ${lengthNote}
 - ${langNote}
-- EXACTLY 3 to 6 words only
-- NO PUNCTUATION no commas no periods no dots
-- NEVER USE EMOJIS absolutely forbidden
-- NO hashtags
-- NO mentions
-- lowercase only
-- sound human casual natural
-- never say interesting nice cool great about images
+- Be ${randomReaction}
+- NO punctuation, NO emojis
+- all lowercase
+- Sound like a real person scrolling twitter
 
-Examples:
-- yeah makes sense
-- facts tho
-- fair point there
-- not sure about that
-- prob true tbh
-- same here
-- idk seems off
-- can see that
-- true
-- nah not really
-- solid point
-- fair enough
-- real talk
-- based take
-- hard agree
+BANNED WORDS (never use these AI-sounding words):
+build, innovate, revolution, beacon, leverage, synergy, ecosystem, paradigm,
+disrupt, empower, holistic, scalable, sustainable, utilize, facilitate,
+enhance, optimize, streamline, robust, comprehensive, cutting-edge, game-changer,
+thought leader, dive deep, unpack, at the end of the day, moving forward,
+nice, cool, great, awesome, interesting, thanks, agree, amazing, wonderful
 
-JUST WRITE THE REPLY nothing else. 3-6 words no punctuation.`;
+GOOD NATURAL REPLIES (vary your structure):
+- lowkey been thinking about this
+- wait that actually makes sense
+- huh never saw it that way
+- nah fr tho
+- ok but what about
+- this hits different today
+- someone finally said it
+- where is the lie
+- hold up youre onto something
+- real talk though
+- felt this one
+- thats a take i can respect
+
+Random seed for uniqueness: ${randomSeed}
+
+Reply now:`;
 }
 
-async function callOllama(baseUrl, model, prompt, imageBase64 = null) {
+async function callOllama(baseUrl, model, prompt, imageBase64 = null, temperature = 1.0) {
+  console.log('🌐 Calling Ollama:', baseUrl, 'model:', model);
   let url = baseUrl.trim();
-  
+
   // Fix URL
   if (url.startsWith('https://localhost') || url.startsWith('https://127.')) {
     url = url.replace('https://', 'http://');
@@ -132,15 +287,17 @@ async function callOllama(baseUrl, model, prompt, imageBase64 = null) {
     url = url.slice(0, -1);
   }
 
-  // Build request body
+  // Build request body with dynamic temperature
   const requestBody = {
     model: model || 'qwen2.5:0.5b',
     prompt: prompt,
     stream: false,
     options: {
-      temperature: 0.8,
-      top_p: 0.9,
-      num_predict: 80
+      temperature: temperature,
+      top_p: 0.95,
+      top_k: 50,
+      num_predict: 60,
+      repeat_penalty: 1.4
     }
   };
   
@@ -170,6 +327,7 @@ async function callOllama(baseUrl, model, prompt, imageBase64 = null) {
     }
 
     const data = await response.json();
+    console.log('✅ Ollama response received, length:', (data.response || '').length);
     return data.response || '';
   } catch (error) {
     if (error.name === 'TimeoutError' || error.name === 'AbortError') {
@@ -182,87 +340,201 @@ async function callOllama(baseUrl, model, prompt, imageBase64 = null) {
   }
 }
 
-function cleanResponse(text) {
+function cleanResponse(text, responseLength = 1, isXProMode = false, minWords = 3, maxWords = 10) {
+  if (!text) return getRandomFallback(isXProMode);
+
   let clean = text.trim();
-  
+
   // REMOVE ALL EMOJIS - comprehensive removal
   clean = clean.replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '');
-  clean = clean.replace(/[\u{1F300}-\u{1FAF8}]/gu, ''); // extended emoji range
-  clean = clean.replace(/[\u{2600}-\u{26FF}]/gu, ''); // misc symbols
-  clean = clean.replace(/[\u{2700}-\u{27BF}]/gu, ''); // dingbats
-  clean = clean.replace(/[\u{FE00}-\u{FE0F}]/gu, ''); // variation selectors
-  clean = clean.replace(/[\u{1F000}-\u{1FFFF}]/gu, ''); // all supplemental symbols
-  
-  // Remove quotes around response
-  if ((clean.startsWith('"') && clean.endsWith('"')) ||
-      (clean.startsWith("'") && clean.endsWith("'"))) {
-    clean = clean.slice(1, -1);
-  }
-  clean = clean.replace(/^"|"$/g, '').replace(/^'|'$/g, '');
-  
-  // Remove common AI prefixes
+  clean = clean.replace(/[\u{1F300}-\u{1FAF8}]/gu, '');
+  clean = clean.replace(/[\u{2600}-\u{26FF}]/gu, '');
+  clean = clean.replace(/[\u{2700}-\u{27BF}]/gu, '');
+  clean = clean.replace(/[\u{FE00}-\u{FE0F}]/gu, '');
+  clean = clean.replace(/[\u{1F000}-\u{1FFFF}]/gu, '');
+
+  // Remove quotes
+  clean = clean.replace(/^["']+|["']+$/g, '');
+  clean = clean.replace(/^[«»„""]+|[«»„""]+$/g, '');
+
+  // Remove common AI prefixes/suffixes
   const prefixes = [
-    /^(reply|response|comment|here'?s?|my reply|my response):\s*/i,
-    /^(sure|ok|okay|alright)[,!.]?\s*/i,
-    /^@\w+\s+/,
-    /^(user|you)[,!.]?\s*/i,
+    /^(reply|response|comment|here'?s?|my reply|my response|sure|ok|okay)[:\s,!.]*/i,
+    /^@\w+\s*/,
+    /^(user|you|note|output)[:\s,!.]*/i,
+    /^(write|here is|this is)[:\s]*/i,
   ];
-  
-  for (const prefix of prefixes) {
-    clean = clean.replace(prefix, '');
-  }
-  
+  for (const p of prefixes) clean = clean.replace(p, '');
+
   // Remove hashtags and mentions
-  clean = clean.replace(/#\w+/g, '');
-  clean = clean.replace(/@\w+/g, '');
-  
-  // Remove generic image comments
-  const genericPhrases = [
-    /^interesting.*/i, /^nice.*/i, /^cool.*/i, /^great.*/i,
-    /^awesome.*/i, /^beautiful.*/i, /^looks\s*(good|great|nice|cool).*/i,
-    /^amazing.*/i, /^love\s*(it|this|that).*/i, /^wow.*/i
+  clean = clean.replace(/#\w+/g, '').replace(/@\w+/g, '');
+
+  // X Pro mode: Additional cleaning
+  if (isXProMode) {
+    // Remove trailing punctuation for X Pro mode
+    clean = clean.replace(/[.!,:;-]+$/g, '');
+
+    // Remove multiple spaces/dashes/commas
+    clean = clean.replace(/[-—]+/g, ' ');
+    clean = clean.replace(/\s*,\s*/g, ' ');
+    clean = clean.replace(/\.{2,}/g, '');
+
+    // Lowercase everything
+    clean = clean.toLowerCase();
+
+    // Validate word count
+    const words = clean.split(/\s+/).filter(w => w.length > 0);
+    if (words.length < minWords || words.length > maxWords) {
+      console.log(`⚠️ X Pro response word count: ${words.length} (expected ${minWords}-${maxWords}), using fallback`);
+      return getRandomFallback(true);
+    }
+  }
+
+  // BANNED AI WORDS - видаляємо ці слова повністю
+  const bannedWords = [
+    'build', 'innovate', 'innovation', 'revolutionary', 'revolution', 'beacon',
+    'leverage', 'synergy', 'ecosystem', 'paradigm', 'disrupt', 'disruption',
+    'empower', 'holistic', 'scalable', 'sustainable', 'utilize', 'facilitate',
+    'enhance', 'optimize', 'streamline', 'robust', 'comprehensive', 'cutting-edge',
+    'game-changer', 'gamechanging', 'thought-leader', 'thoughtleader', 'dive deep',
+    'unpack', 'moving forward', 'at the end of the day', 'impactful', 'synergize',
+    'transform', 'transformative', 'elevate', 'curate', 'curated', 'resonate',
+    'resonates', 'passionate', 'journey', 'narrative', 'authentic', 'authenticity'
   ];
-  
-  for (const phrase of genericPhrases) {
-    if (phrase.test(clean.trim())) {
-      // Pick random replacement
-      const replacements = ['solid point', 'fair enough', 'makes sense', 'real talk', 'true that', 'hard agree'];
-      clean = replacements[Math.floor(Math.random() * replacements.length)];
-      break;
+
+  // Перевіряємо наявність banned words
+  const lowerClean = clean.toLowerCase();
+  for (const word of bannedWords) {
+    if (lowerClean.includes(word)) {
+      return getRandomFallback();
     }
   }
   
-  // REMOVE ALL PUNCTUATION - commas, periods, exclamation marks, question marks etc
-  clean = clean.replace(/[.,!?;:()\[\]{}"'`~@#$%^&*+=<>|\\\/]/g, '');
-  
-  // Remove multiple spaces
-  clean = clean.replace(/\s+/g, ' ').trim();
-  
-  // Enforce word limit: pick random from 3, 4, or 6 words max
-  const targetWordCounts = [3, 4, 6];
-  const targetCount = targetWordCounts[Math.floor(Math.random() * targetWordCounts.length)];
-  
-  let words = clean.split(/\s+/).filter(w => w.length > 0);
-  
-  // If too many words, truncate to target
-  if (words.length > targetCount) {
-    words = words.slice(0, targetCount);
+  // Фільтруємо ТІЛЬКИ найгірші generic фрази (ослаблено - було занадто агресивно)
+  const boringPatterns = [
+    /^interesting$/i, /^nice$/i, /^cool$/i, /^great$/i, /^good$/i,
+    /^awesome$/i, /^amazing$/i, /^wonderful$/i,
+    /^thanks$/i, /^thank you$/i,
+    /^i agree$/i, /^agreed$/i,
+    /^exactly$/i, /^yes$/i, /^no$/i,
+    /^true$/i, /^same$/i, /^this$/i,
+    /^so true$/i, /^absolutely$/i,
+  ];
+
+  // Перевіряємо ТІЛЬКИ точні співпадіння (не початок рядка!)
+  const cleanLower = clean.trim().toLowerCase();
+  for (const pattern of boringPatterns) {
+    if (pattern.test(cleanLower) && cleanLower.split(' ').length <= 2) {
+      return getRandomFallback();
+    }
   }
   
-  // Rebuild clean text
-  clean = words.join(' ').toLowerCase();
+  // REMOVE ALL PUNCTUATION
+  clean = clean.replace(/[.,!?;:()\[\]{}"'`~@#$%^&*+=<>|\\\/«»„""—–-]/g, ' ');
   
-  // Final safety check - remove any remaining non-letter/space/hyphen chars
-  clean = clean.replace(/[^a-zA-Z\u0430-\u044f\u0410-\u042f\u0456\u0406\u0457\u0407\u0454\u0404\u0491\u0490\s\-']/g, '');
+  // Clean up spaces
   clean = clean.replace(/\s+/g, ' ').trim();
   
-  // If empty after cleaning, return fallback
-  if (!clean || clean.length < 2) {
-    const fallbacks = ['fair enough', 'makes sense', 'true', 'same tbh', 'real talk', 'based'];
-    clean = fallbacks[Math.floor(Math.random() * fallbacks.length)];
+  // Split to words
+  let words = clean.split(/\s+/).filter(w => w.length > 0 && w.length < 20);
+
+  // Remove single letters except 'a', 'i'
+  words = words.filter(w => w.length > 1 || w === 'a' || w === 'i');
+
+  // Word limits based on responseLength setting
+  const maxWordsMap = { 1: 5, 2: 8, 3: 12 };
+  const minWordsMap = { 1: 2, 2: 4, 3: 6 };
+  const maxLimit = maxWordsMap[responseLength] || 5;
+  const minLimit = minWordsMap[responseLength] || 2;
+
+  // ENFORCE WORD LIMIT
+  if (words.length > maxLimit) {
+    words = words.slice(0, maxLimit);
+  }
+
+  // Too short - return fallback
+  if (words.length < minLimit) {
+    return getRandomFallback();
+  }
+  
+  // Rebuild and lowercase
+  clean = words.join(' ').toLowerCase();
+  
+  // Final cleanup - keep only letters, spaces, hyphens, apostrophes and cyrillic
+  clean = clean.replace(/[^a-zA-Z\u0430-\u044f\u0410-\u042f\u0456\u0406\u0457\u0407\u0454\u0404\u0491\u0490їієґ\s']/gi, '');
+  clean = clean.replace(/\s+/g, ' ').trim();
+  
+  // Final validation
+  if (!clean || clean.length < 4 || clean.split(' ').length < 2) {
+    return getRandomFallback();
   }
   
   return clean;
+}
+
+// Random fallback responses for when AI fails - РОЗШИРЕНИЙ СПИСОК для варіативності
+function getRandomFallback(isXProMode = false) {
+  // X Pro mode: 3-10 words, English, natural
+  if (isXProMode) {
+    const xProFallbacks = [
+      // 3-5 words
+      'been thinking about this',
+      'wait that makes sense',
+      'hadnt considered that angle',
+      'fr someone said it',
+      'this one hits different',
+      // 5-7 words
+      'lowkey been thinking the same thing',
+      'wait hold up youre onto something',
+      'nah this actually makes a lot of sense',
+      'hmm never saw it that way before',
+      'ok but what about the other side',
+      // 7-10 words
+      'thats a perspective i hadnt really thought about before',
+      'wait this changes how i look at things now',
+      'honestly been wondering about this for a while now',
+      'nah fr someone finally put it into words right'
+    ];
+    return xProFallbacks[Math.floor(Math.random() * xProFallbacks.length)];
+  }
+
+  const fallbacks = [
+    // Погодження
+    'lowkey thought the same',
+    'nah fr though',
+    'been saying this forever',
+    'kinda true ngl',
+    'this but unironically',
+    'hmm not wrong',
+    // Здивування/Реакція
+    'wait this actually hits',
+    'hold up thats real',
+    'yo thats a take',
+    'ok but hear me out',
+    'didnt expect that tbh',
+    'wait what hold on',
+    // Роздуми
+    'lemme think on this',
+    'got me thinking now',
+    'never saw it that way',
+    'huh fair point tho',
+    'makes you wonder tbh',
+    // Скептицизм
+    'idk about that one',
+    'hmm not so sure',
+    'thats one way to see it',
+    'depends on context tho',
+    // Casual
+    'mood honestly',
+    'felt that one',
+    'literally me rn',
+    'say it louder',
+    'where is the lie',
+    'spitting facts here',
+    'no cap on this',
+    'based take honestly'
+  ];
+  return fallbacks[Math.floor(Math.random() * fallbacks.length)];
 }
 
 async function checkOllamaConnection(baseUrl) {

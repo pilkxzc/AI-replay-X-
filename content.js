@@ -16,6 +16,43 @@ const MAX_RECENT_COMMENTS = 50;
 // Namespace for this extension to avoid conflicts with other plugins
 const EXTENSION_NAMESPACE = 'x-gemini-commenter';
 
+// Helper function to send message to background with wake-up ping
+async function sendMessageToBackground(message) {
+  // First, wake up the service worker with a ping
+  try {
+    await new Promise((resolve, reject) => {
+      const pingTimeout = setTimeout(() => reject(new Error('Service worker ping timeout')), 5000);
+      chrome.runtime.sendMessage({ type: 'ping' }, (response) => {
+        clearTimeout(pingTimeout);
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else {
+          resolve(response);
+        }
+      });
+    });
+  } catch (pingError) {
+    console.error('❌ Service worker not responding:', pingError.message);
+    throw new Error('Background script not running. Please reload the extension.');
+  }
+
+  // Then send the actual message
+  return new Promise((resolve, reject) => {
+    const timeoutId = setTimeout(() => {
+      reject(new Error('Request timeout - Ollama may be slow or not running'));
+    }, 70000);
+
+    chrome.runtime.sendMessage(message, (response) => {
+      clearTimeout(timeoutId);
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else {
+        resolve(response);
+      }
+    });
+  });
+}
+
 async function initRepliedTweetsDB() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('GeminiRepliedTweets', 1);
@@ -59,6 +96,53 @@ async function markAsReplied(tweetId) {
 initRepliedTweetsDB();
 
 let isAutoRunning = false;
+
+// ==================== STATS & ACTIVITY LOG ====================
+// Update statistics in chrome.storage.local
+async function updateStats(type) {
+  try {
+    const data = await chrome.storage.local.get(['stats', 'sessionStart']);
+    const stats = data.stats || { replies: 0, likes: 0, skipped: 0 };
+
+    if (type === 'reply') stats.replies++;
+    else if (type === 'like') stats.likes++;
+    else if (type === 'skipped') stats.skipped++;
+
+    // Set session start if not exists
+    const updates = { stats };
+    if (!data.sessionStart) {
+      updates.sessionStart = new Date().toISOString();
+    }
+
+    await chrome.storage.local.set(updates);
+    console.log(`📊 Stats updated: ${type} | Total: R:${stats.replies} L:${stats.likes} S:${stats.skipped}`);
+  } catch (err) {
+    console.warn('Failed to update stats:', err);
+  }
+}
+
+// Add entry to activity log
+async function addActivityLog(message, type = 'info') {
+  try {
+    const data = await chrome.storage.local.get(['activityLog']);
+    const log = data.activityLog || [];
+
+    log.push({
+      time: new Date().toISOString(),
+      message: message,
+      type: type // 'reply', 'like', 'skip', 'error', 'info'
+    });
+
+    // Keep only last 100 entries
+    if (log.length > 100) {
+      log.splice(0, log.length - 100);
+    }
+
+    await chrome.storage.local.set({ activityLog: log });
+  } catch (err) {
+    console.warn('Failed to add activity log:', err);
+  }
+}
 
 // Function to get user-friendly error messages
 function getUserFriendlyErrorMessage(errorMessage) {
@@ -237,7 +321,7 @@ function injectButtons() {
               imageBase64 = await imageUrlToBase64(imageUrls[0]); // Use first image
             }
             
-            const response = await chrome.runtime.sendMessage({
+            const response = await sendMessageToBackground({
               action: 'generate_comment',
               tweetText: text,
               prompt: settings.geminiPrompt,
@@ -250,7 +334,7 @@ function injectButtons() {
               if (isCommentTooSimilar(response.data)) {
                 console.warn('⚠️ Generated comment too similar to recent ones, regenerating...');
                 // Try one more time
-                const retry = await chrome.runtime.sendMessage({
+                const retry = await sendMessageToBackground({
                   action: 'generate_comment',
                   tweetText: text + ' (vary response)',
                   prompt: settings.geminiPrompt,
@@ -1044,17 +1128,22 @@ function stopAutoPilot() {
   document.getElementById('geminiStartBtn').disabled = false;
   document.getElementById('geminiStopBtn').disabled = true;
   updateStatus('STOPPED');
+  addActivityLog('Autopilot stopped', 'info');
 }
 
 async function startAutoPilot() {
   isAutoRunning = true;
   document.getElementById('geminiStartBtn').disabled = true;
   document.getElementById('geminiStopBtn').disabled = false;
-  
+
+  // Initialize session start time
+  await chrome.storage.local.set({ sessionStart: new Date().toISOString() });
+  await addActivityLog('Autopilot started', 'info');
+
   const settings = await chrome.storage.sync.get(['maxComments']);
   maxCommentsLimit = settings.maxComments || 0;
   commentsCount = 0;
-  
+
   // Autonomous error tracking
   let consecutiveErrors = 0;
   const MAX_CONSECUTIVE_ERRORS = 5;
@@ -1229,6 +1318,8 @@ async function processNextTweetInLoop() {
       if (blacklistUsers.includes(authorLower)) {
         console.log(`🚫 Blacklist User: Skipping @${author}`);
         tweet.setAttribute('data-gemini-processed', 'true');
+        updateStats('skipped');
+        addActivityLog(`Skipped blacklisted user @${author}`, 'skip');
         continue;
       }
     }
@@ -1242,6 +1333,8 @@ async function processNextTweetInLoop() {
         if (foundWord) {
           console.log(`🚫 Blacklist Word: Skipping tweet containing "${foundWord}"`);
           tweet.setAttribute('data-gemini-processed', 'true');
+          updateStats('skipped');
+          addActivityLog(`Skipped tweet with word: "${foundWord}"`, 'skip');
           continue;
         }
       }
@@ -1312,6 +1405,8 @@ async function processNextTweetInLoop() {
       const ok = logic === 'all' ? requirements.every(Boolean) : requirements.some(Boolean);
       if (!ok) {
         tweet.setAttribute('data-gemini-processed', 'true');
+        updateStats('skipped');
+        addActivityLog(`Skipped @${author || 'unknown'} - reputation filter`, 'skip');
         continue;
       }
     }
@@ -1351,6 +1446,9 @@ async function processNextTweetInLoop() {
       if (likeBtn) {
         updateStatus('LIKING...');
         likeBtn.click();
+        const author = getTweetAuthor(targetTweet);
+        await updateStats('like');
+        await addActivityLog(`Liked tweet from @${author || 'unknown'}`, 'like');
         await wait(1000 + Math.random() * 1000);
       }
     }
@@ -1395,7 +1493,7 @@ async function processNextTweetInLoop() {
         imageBase64 = await imageUrlToBase64(imageUrls[0]); // Use first image
       }
       
-      const response = await chrome.runtime.sendMessage({
+      const response = await sendMessageToBackground({
         action: 'generate_comment',
         tweetText: text,
         prompt: apiSettings.geminiPrompt,
@@ -1403,9 +1501,9 @@ async function processNextTweetInLoop() {
         imageBase64: imageBase64
       });
 
-      if (!response.success) {
-        console.error('Comment generation failed:', response.error);
-        const friendlyError = getUserFriendlyErrorMessage(response.error);
+      if (!response || !response.success) {
+        console.error('Comment generation failed:', response?.error || 'No response');
+        const friendlyError = getUserFriendlyErrorMessage(response?.error || 'Connection failed');
         updateStatus(`Error: ${friendlyError}`);
         // Don't throw - just skip this tweet and continue
         console.warn(`⚠️ Skipping tweet due to generation error`);
@@ -1496,9 +1594,14 @@ async function processNextTweetInLoop() {
           console.log('🚀 Clicking send button:', sendBtn);
           sendBtn.click();
           commentsCount++;
-          
+
           const tweetId = getTweetId(targetTweet);
           if (tweetId) await markAsReplied(tweetId);
+
+          // Update stats and activity log
+          const author = getTweetAuthor(targetTweet);
+          await updateStats('reply');
+          await addActivityLog(`Replied to @${author || 'unknown'}: "${generatedText.substring(0, 40)}..."`, 'reply');
 
           updateStatus(`Sent! (${commentsCount}/${maxCommentsLimit > 0 ? maxCommentsLimit : '∞'})`);
           await wait(3000);
@@ -1538,6 +1641,8 @@ async function processNextTweetInLoop() {
     const shortMsg = errorMsg.substring(0, 50);
     console.warn(`⚠️ Skipping tweet due to error: ${shortMsg}`);
     updateStatus(`Skipped (error), continuing...`);
+    await updateStats('skipped');
+    await addActivityLog(`Error: ${shortMsg}`, 'error');
     
     // Mark tweet as processed to avoid retry loop
     if (targetTweet) {
